@@ -6,6 +6,30 @@ import {
   VerticalTimelineElement,
 } from "react-vertical-timeline-component";
 import ReactPlayer from "react-player";
+import { FaGithub, FaGooglePlay, FaApple, FaExternalLinkAlt } from "react-icons/fa";
+
+// React Native cards: cyan -> violet, matching the site's navy + cyan palette
+export const NATIVE_GRADIENT = "linear-gradient(135deg, #00abf0 0%, #7b5cf0 100%)";
+
+function NativeLinks({ project, googlePlay, appStore }) {
+  const links = [
+    project.git_url && { href: project.git_url, label: "GitHub Code", Icon: FaGithub, cls: "rn-link--code" },
+    googlePlay && { href: googlePlay, label: "Google Play", Icon: FaGooglePlay, cls: "rn-link--store" },
+    appStore && { href: appStore, label: "App Store", Icon: FaApple, cls: "rn-link--store" },
+    project.url && { href: project.url, label: "Go To", Icon: FaExternalLinkAlt, cls: "rn-link--code" },
+  ].filter(Boolean);
+  if (!links.length) return null;
+  return (
+    <div className="rn-links">
+      {links.map(({ href, label, Icon, cls }) => (
+        <a key={label} className={`rn-link ${cls}`} href={href} target="_blank" rel="noopener noreferrer">
+          <Icon className="rn-link-icon" />
+          <span>{label}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
 
 // ── 3-D Spinning Carousel ────────────────────────────────────────────────────
 
@@ -146,6 +170,8 @@ function NativeProjectItem({ project, accentColor, backgroundColor }) {
   const [carouselOpen, setCarouselOpen] = useState(false);
   let validImages = [];
   let iconUrl = null;
+  let googlePlay = "";
+  let appStore = "";
   try {
     const raw = project.video;
     if (raw) {
@@ -155,6 +181,8 @@ function NativeProjectItem({ project, accentColor, backgroundColor }) {
       } else if (parsed && typeof parsed === "object") {
         validImages = (parsed.images || []).filter(Boolean);
         iconUrl = parsed.icon || null;
+        googlePlay = parsed.google_play || "";
+        appStore = parsed.app_store || "";
       }
     }
   } catch (_) {}
@@ -188,8 +216,8 @@ function NativeProjectItem({ project, accentColor, backgroundColor }) {
       <span
         style={{
           display: "inline-block",
-          backgroundColor: accentColor,
-          color: "#081b29",
+          background: NATIVE_GRADIENT,
+          color: "#fff",
           padding: "4px 12px",
           borderRadius: "4px",
           fontSize: "14px",
@@ -201,58 +229,15 @@ function NativeProjectItem({ project, accentColor, backgroundColor }) {
       </span>
 
       {hasImages ? (
-        <div
-          className="rn-card-image-wrap"
-          style={{ borderColor: `rgba(0,171,240,0.35)` }}
-          onClick={() => setCarouselOpen(true)}
-        >
+        <div className="rn-card-image-wrap" onClick={() => setCarouselOpen(true)}>
           <img src={validImages[0]} alt={project.title} className="rn-card-image" draggable={false} />
-          <div className="rn-card-overlay">
-            {(project.git_url || project.url) && (
-              <div className="rn-card-buttons" onClick={(e) => e.stopPropagation()}>
-                {project.git_url && (
-                  <a
-                    className="rn-card-btn"
-                    href={project.git_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ backgroundColor: accentColor }}
-                  >
-                    GitHub Code
-                  </a>
-                )}
-                {project.url && (
-                  <a
-                    className="rn-card-btn"
-                    href={project.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ backgroundColor: accentColor }}
-                  >
-                    Go To
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
+          <div className="rn-card-hint">Tap to see all screenshots</div>
         </div>
       ) : (
-        <>
-          <p style={{ fontSize: "16px" }}>{project.paragraph}</p>
-          {project.git_url && (
-            <button className="BTNN" style={{ background: accentColor, borderColor: accentColor }}>
-              <a className="LINK" href={project.git_url} target="_blank" rel="noopener noreferrer">
-                GitHub Code
-              </a>
-            </button>
-          )}
-          {project.url && (
-            <button className="BTNN" style={{ background: accentColor, borderColor: accentColor }}>
-              <a href={project.url} className="LINK">Go To</a>
-            </button>
-          )}
-        </>
+        <p style={{ fontSize: "16px" }}>{project.paragraph}</p>
       )}
+
+      <NativeLinks project={project} googlePlay={googlePlay} appStore={appStore} />
 
       {carouselOpen && (
         <NativeCarousel

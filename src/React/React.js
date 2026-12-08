@@ -124,16 +124,9 @@ export default function ReactPage() {
       {reactNativeProjects.length > 0 && (
         <>
           <div style={{ textAlign: "center", margin: "60px 0 20px 0" }}>
-            <h2
-              style={{
-                fontSize: "2.5rem",
-                color: "#f06c00",
-                borderBottom: "2px solid #f06c00",
-                display: "inline-block",
-                padding: "10px 20px",
-              }}
-            >
-              📱 React Native Mobile Apps
+            <h2 className="rn-section-title">
+              <span className="rn-section-emoji">📱</span>
+              <span className="rn-section-text">React Native Mobile Apps</span>
             </h2>
           </div>
           <ReactCard

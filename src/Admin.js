@@ -128,6 +128,8 @@ const EMPTY_FORM = {
   // React Native
   nativeImages: [],
   nativeIcon: null,
+  google_play_url: "",
+  app_store_url: "",
   // Security-specific
   link: "",
   tags: "",
@@ -205,10 +207,15 @@ export default function AdminAddProject() {
   const editingMedia = (() => {
     try {
       const parsed = JSON.parse(editingProject?.video || "{}");
-      if (Array.isArray(parsed)) return { images: parsed.filter(Boolean), icon: "" };
-      return { images: (parsed.images || []).filter(Boolean), icon: parsed.icon || "" };
+      if (Array.isArray(parsed)) return { images: parsed.filter(Boolean), icon: "", google_play: "", app_store: "" };
+      return {
+        images: (parsed.images || []).filter(Boolean),
+        icon: parsed.icon || "",
+        google_play: parsed.google_play || "",
+        app_store: parsed.app_store || "",
+      };
     } catch (_) {
-      return { images: [], icon: "" };
+      return { images: [], icon: "", google_play: "", app_store: "" };
     }
   })();
 
@@ -216,12 +223,19 @@ export default function AdminAddProject() {
     const id = e.target.value ? Number(e.target.value) : null;
     setEditingId(id);
     const p = nativeProjects.find((x) => x.id === id);
+    let links = {};
+    try {
+      const m = JSON.parse(p?.video || "{}");
+      if (m && !Array.isArray(m)) links = m;
+    } catch (_) {}
     setFormData((prev) => ({
       ...prev,
       title: p?.title || "",
       git_url: p?.git_url || "",
       paragraph: p?.paragraph || "",
       url: p?.url || "",
+      google_play_url: links.google_play || "",
+      app_store_url: links.app_store || "",
       nativeImages: [],
       nativeIcon: null,
     }));
@@ -284,6 +298,8 @@ export default function AdminAddProject() {
         body.append("git_url", formData.git_url);
         body.append("paragraph", formData.paragraph);
         body.append("url", formData.url || "");
+        body.append("google_play_url", formData.google_play_url || "");
+        body.append("app_store_url", formData.app_store_url || "");
         formData.nativeImages.forEach((img, i) => body.append(`image${i + 1}`, img));
         if (formData.nativeIcon) body.append("icon", formData.nativeIcon);
         endpoint = editingId
@@ -541,6 +557,28 @@ export default function AdminAddProject() {
 
             {isReactNative ? (
               <>
+                <div className="form-group">
+                  <label htmlFor="google_play_url">Google Play link (Optional)</label>
+                  <input
+                    type="url"
+                    id="google_play_url"
+                    name="google_play_url"
+                    value={formData.google_play_url}
+                    onChange={handleInputChange}
+                    placeholder="https://play.google.com/store/apps/details?id=..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="app_store_url">App Store link (Optional)</label>
+                  <input
+                    type="url"
+                    id="app_store_url"
+                    name="app_store_url"
+                    value={formData.app_store_url}
+                    onChange={handleInputChange}
+                    placeholder="https://apps.apple.com/app/..."
+                  />
+                </div>
                 <div className="form-group">
                   <label htmlFor="nativeIcon">App Icon (Optional)</label>
                   <input
