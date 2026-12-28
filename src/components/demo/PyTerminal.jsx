@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { fileNameOf } from "./demoUtils";
+import TurtleStage from "./TurtleStage";
 
-const SW_URL = "/pyterm-sw.js";
+const SW_URL = "/pyterm-sw.js?v=2"; // bump when pyterm-sw.js changes, so browsers swap it in
 const WORKER_URL = "/pyterm-worker.js";
 const MAX_OUTPUT = 200000;
 
@@ -9,19 +10,20 @@ const MAX_OUTPUT = 200000;
 async function ensureInputChannel() {
   if (!("serviceWorker" in navigator)) return false;
   const sw = navigator.serviceWorker;
-  if (sw.controller && sw.controller.scriptURL.endsWith(SW_URL)) return true;
+  const ours = () => !!sw.controller && sw.controller.scriptURL.endsWith(SW_URL);
+  if (ours()) return true;
   await sw.register(SW_URL, { scope: "/" });
-  if (sw.controller) return true;
+  if (ours()) return true;
+  // wait for this version to take over (an older version may control the page)
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), 8000);
-    sw.addEventListener(
-      "controllerchange",
-      () => {
-        clearTimeout(timer);
-        resolve(true);
-      },
-      { once: true }
-    );
+    const done = (ok) => {
+      clearTimeout(timer);
+      sw.removeEventListener("controllerchange", check);
+      resolve(ok);
+    };
+    const check = () => ours() && done(true);
+    const timer = setTimeout(() => done(ours()), 8000);
+    sw.addEventListener("controllerchange", check);
   });
 }
 
@@ -50,6 +52,12 @@ export default function PyTerminal({ files, autoStart = true }) {
   const [statusText, setStatusText] = useState("");
   const [inputId, setInputId] = useState(null);
   const [value, setValue] = useState("");
+  // turtle graphics: what to draw, images it uses, and a pending textinput()/numinput()
+  const [scene, setScene] = useState(null);
+  const [images, setImages] = useState({});
+  const [dialog, setDialog] = useState(null);
+  const sessionRef = useRef("");
+  const sceneRef = useRef(null);
   const workerRef = useRef(null);
   const screenRef = useRef("");
   const flushRef = useRef(0);
@@ -67,12 +75,19 @@ export default function PyTerminal({ files, autoStart = true }) {
     }
   }, []);
 
+  const postToSw = (msg) => {
+    const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (controller) controller.postMessage(msg);
+  };
+
   const stop = useCallback(() => {
     if (workerRef.current) {
       workerRef.current.terminate();
       workerRef.current = null;
     }
+    if (sessionRef.current) postToSw({ type: "pyterm-end", session: sessionRef.current });
     setInputId(null);
+    setDialog(null);
   }, []);
 
   const start = useCallback(async () => {
@@ -80,6 +95,10 @@ export default function PyTerminal({ files, autoStart = true }) {
     screenRef.current = "";
     setScreen("");
     setValue("");
+    setScene(null);
+    setImages({});
+    setDialog(null);
+    sessionRef.current = Math.random().toString(36).slice(2) + Date.now().toString(36);
     setPhase("loading");
     setStatusText("Preparing the terminal…");
 
@@ -116,6 +135,26 @@ export default function PyTerminal({ files, autoStart = true }) {
         case "input-closed":
           setInputId(null);
           break;
+        case "turtle":
+          if (msg.kind === "scene") {
+            // draw at most once per frame however fast the program renders
+            sceneRef.current = msg.data;
+            requestAnimationFrame(() => {
+              if (sceneRef.current) {
+                setScene(JSON.parse(sceneRef.current));
+                sceneRef.current = null;
+              }
+            });
+          } else if (msg.kind === "image") {
+            const { name, url } = JSON.parse(msg.data);
+            const img = new Image();
+            img.onload = () => setImages((prev) => ({ ...prev, [name]: img }));
+            img.src = url;
+          }
+          break;
+        case "dialog":
+          setDialog({ id: msg.id, spec: msg.spec });
+          break;
         case "exit":
           setPhase("done");
           setInputId(null);
@@ -135,7 +174,7 @@ export default function PyTerminal({ files, autoStart = true }) {
       setPhase("failed");
       write(`[The terminal stopped: ${e.message || "unknown error"}]`, "sys");
     };
-    worker.postMessage({ type: "run", files });
+    worker.postMessage({ type: "run", files, session: sessionRef.current });
   }, [files, stop, write]);
 
   useEffect(() => {
@@ -187,11 +226,24 @@ export default function PyTerminal({ files, autoStart = true }) {
     }
   };
 
-  const entry = fileNameOf(files[0]);
+  const sendEvent = useCallback((event) => {
+    postToSw({ type: "pyterm-event", session: sessionRef.current, event });
+  }, []);
+
+  const answerDialog = (v) => {
+    if (!dialog) return;
+    postToSw({ type: "pyterm-input", id: dialog.id, value: JSON.stringify({ v }) });
+    setDialog(null);
+  };
+
+  const entry = fileNameOf(files.find((f) => /\.py$/i.test(fileNameOf(f))) || files[0]);
   const live = phase === "loading" || phase === "running";
 
   return (
-    <div className="pyterm" onClick={() => inputRef.current && inputRef.current.focus({ preventScroll: true })}>
+    <div
+      className={`pyterm${scene ? " pyterm--turtle" : ""}`}
+      onClick={() => !scene && inputRef.current && inputRef.current.focus({ preventScroll: true })}
+    >
       <div className="pyterm-bar">
         <span className="pyterm-dots">
           <i />
@@ -224,7 +276,10 @@ export default function PyTerminal({ files, autoStart = true }) {
           </button>
         </span>
       </div>
-      <div className="pyterm-body" ref={bodyRef}>
+      {scene && (
+        <TurtleStage scene={scene} images={images} onEvent={sendEvent} dialog={dialog} onAnswer={answerDialog} />
+      )}
+      <div className="pyterm-body" ref={bodyRef} onClick={() => inputRef.current && inputRef.current.focus({ preventScroll: true })}>
         {phase === "loading" && (
           <div className="pyterm-loading">
             <span className="pyterm-spinner" /> {statusText}

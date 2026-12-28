@@ -30,7 +30,8 @@ export default function DemoModal({ project, onClose }) {
   const [phone, setPhone] = useState(demo?.type === "expo");
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
+    // defaultPrevented: Escape already used inside, e.g. to cancel a turtle dialog
+    const onKey = (e) => e.key === "Escape" && !e.defaultPrevented && onClose();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
