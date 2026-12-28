@@ -69,6 +69,7 @@ function dialog(spec) {
 const USES_TURTLE = /^\s*(import\s+turtle\b|from\s+turtle\s+import\b)/m;
 const USES_TK = /^\s*(import\s+(tkinter|Tkinter|customtkinter)\b|from\s+(tkinter|Tkinter|customtkinter)\b)/m;
 const USES_PYPERCLIP = /^\s*(import\s+pyperclip\b|from\s+pyperclip\s+import\b)/m;
+const USES_REQUESTS = /^\s*(?:import\s+requests\b|from\s+requests\b)/m;
 // pyperclip needs the system clipboard; this one keeps a copy and offers it to the page
 const PYPERCLIP = `import json as _json
 import _pyterm
@@ -220,6 +221,16 @@ self.onmessage = async (event) => {
         await pyodide.loadPackagesFromImports(src);
       } catch (e) {
         /* a missing package shows up as an ImportError when the program runs */
+      }
+    }
+    // requests can't open sockets in the browser: pyodide-http sends its calls through the
+    // worker's (synchronous) XMLHttpRequest, so APIs that allow cross-origin calls still work
+    if (sources.some((src) => USES_REQUESTS.test(src))) {
+      try {
+        await pyodide.loadPackage(["requests", "pyodide-http"]);
+        pyodide.runPython("import pyodide_http; pyodide_http.patch_all()");
+      } catch (e) {
+        /* the program's own request then fails with a readable error */
       }
     }
 

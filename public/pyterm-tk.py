@@ -161,6 +161,8 @@ class _App:
             "wins": [t._tree() for t in self.toplevels if not t._destroyed and not t._withdrawn],
             "focus": self.focus, "focusRev": self.focus_rev,
             "keys": bool(self.bind_all) or any(w._binds for w in self.widgets.values()),
+            # customtkinter programs are DPI-aware on Windows; plain Tkinter ones are scaled as a bitmap
+            "dpiAware": "customtkinter" in sys.modules,
         }
         _pyterm.send("tk", json.dumps(tree, default=str))
         self.dirty = False

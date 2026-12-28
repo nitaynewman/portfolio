@@ -16,9 +16,12 @@ const KEY_NAMES = {
 const keysym = (e) => KEY_NAMES[e.key] || (/^F\d+$/.test(e.key) ? e.key : e.key);
 
 const DEFAULT_BG = "#f0f0f0";
-// Draw like Windows at 150% display scaling, which these programs were made on:
-// point sizes and customtkinter sizes grow by 1.5, Tk pixel sizes (canvas, images) don't.
+// Draw like Windows at 150% display scaling, which these programs were made on.
+// customtkinter makes its program DPI-aware: point sizes and customtkinter sizes grow by 1.5,
+// Tk pixel sizes (canvas, images) don't. A plain Tkinter program isn't DPI-aware, so Windows
+// enlarges its whole window evenly: drawn at 1:1, the stage's fit-to-size zoom does the rest.
 const DPI = 1.5;
+let ptScale = DPI; // set from the tree on each render: DPI for customtkinter programs, else 1
 
 function family(name) {
   const n = String(name || "").toLowerCase();
@@ -33,7 +36,7 @@ function family(name) {
 function fontPx(f, px) {
   const s = Number(f && f.s) || (px ? 13 : 9);
   if (px) return Math.abs(s) * DPI;
-  return s < 0 ? Math.abs(s) : ((s * 4) / 3) * DPI;
+  return s < 0 ? Math.abs(s) : ((s * 4) / 3) * ptScale;
 }
 
 function fontStyle(f, px) {
@@ -350,14 +353,51 @@ function TkListbox({ node, ctx, outer }) {
   );
 }
 
+let measureCtx = null;
+function measure(text, st) {
+  if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
+  measureCtx.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+  return measureCtx.measureText(text).width;
+}
+
+// Tk wraps a canvas text item at its `width` (in pixels), breaking between words
+function wrapLines(text, maxW, st) {
+  const out = [];
+  for (const para of String(text).split("\n")) {
+    let line = "";
+    for (const word of para.split(/(\s+)/)) {
+      const next = line + word;
+      if (line.trim() && measure(next.trimEnd(), st) > maxW) {
+        out.push(line.trimEnd());
+        line = word.trimStart();
+      } else {
+        line = next;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 function svgText(item, key, images) {
   const [x, y] = item.xy;
   const f = item.font || { f: "TkDefaultFont", s: 9 };
   const px = fontPx(f, false);
-  const lines = String(item.text ?? "").split("\n");
+  const wrap = Number(item.width) > 0 ? Number(item.width) : 0;
+  const lines = wrap ? wrapLines(item.text ?? "", wrap, fontStyle(f, false)) : String(item.text ?? "").split("\n");
   const lineH = px * 1.2;
   const a = compass(item.anchor);
-  const anchor = a.includes("e") ? "end" : a.includes("w") ? "start" : "middle";
+  let anchor = a.includes("e") ? "end" : a.includes("w") ? "start" : "middle";
+  let lineX = x;
+  if (wrap && lines.length > 1) {
+    // the block is as wide as its longest line; `justify` (left by default) lines up the rest inside it
+    const st0 = fontStyle(f, false);
+    const blockW = Math.max(...lines.map((l) => measure(l, st0)));
+    const left = a.includes("e") ? x - blockW : a.includes("w") ? x : x - blockW / 2;
+    const j = item.justify || "left";
+    anchor = j === "right" ? "end" : j === "center" ? "middle" : "start";
+    lineX = j === "right" ? left + blockW : j === "center" ? left + blockW / 2 : left;
+  }
   let y0 = y - ((lines.length - 1) * lineH) / 2;
   let baseline = "central";
   if (a.includes("n")) {
@@ -371,7 +411,7 @@ function svgText(item, key, images) {
   return (
     <text
       key={key}
-      x={x}
+      x={lineX}
       y={y0}
       fill={item.fill && item.fill !== "none" ? item.fill : "#000"}
       textAnchor={anchor}
@@ -379,7 +419,7 @@ function svgText(item, key, images) {
       style={{ ...st, unicodeBidi: "plaintext", whiteSpace: "pre" }}
     >
       {lines.map((line, i) => (
-        <tspan key={i} x={x} dy={i ? lineH : 0} dominantBaseline={baseline}>
+        <tspan key={i} x={lineX} dy={i ? lineH : 0} dominantBaseline={baseline}>
           {line || " "}
         </tspan>
       ))}
@@ -844,6 +884,7 @@ export default function TkStage({ tree, images, onEvent, dialog, onAnswer }) {
   const innerRef = useRef(null);
   const [fit, setFit] = useState({ scale: 1, w: 0, h: 0 });
   const wins = tree.wins || [];
+  ptScale = tree.dpiAware === false ? 1 : DPI;
   const main = wins[0];
   const mainId = main ? main.id : null;
   const ctx = { send: onEvent, images, focus: tree.focus, focusRev: tree.focusRev, keys: tree.keys };
