@@ -3,6 +3,7 @@ import './Js.css';
 import ReactPlayer from 'react-player';
 import { Link } from "react-router-dom/cjs/react-router-dom.min";
 import "../App.css";
+import { TryItButton } from "../components/demo/DemoModal";
 
 function AccordionItems({ num, title, children, curOpen, onOpen }) {
     const isOpen = num === curOpen;
@@ -73,6 +74,10 @@ export default function Accordion({ data, apiBaseUrl }) {
                                             </a>
                                         </button>
                                     )}
+
+                                    <div style={{ marginTop: '14px' }}>
+                                        <TryItButton project={el} />
+                                    </div>
                                 </div>
                                 
                                 <div className="sides video-container">
@@ -84,6 +89,7 @@ export default function Accordion({ data, apiBaseUrl }) {
                                             loop={true}
                                             playing={true}
                                             muted={true}
+                                            config={el.thumbnail ? { file: { attributes: { poster: el.thumbnail } } } : undefined}
                                         />
                                     ) : (
                                         <div style={{ 

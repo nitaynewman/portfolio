@@ -1,0 +1,59 @@
+/*
+ * Keyboard input for the in-browser Python terminal.
+ *
+ * Python runs in a Web Worker, and input() there must block until the visitor
+ * types a line. The worker makes a synchronous request to /__pyterm__/read?id=…,
+ * this service worker holds that request open, and the page posts the typed line
+ * here, which answers it. Every other request passes through untouched.
+ */
+const waiting = new Map(); // id -> respond(value)
+const early = new Map();   // id -> value that arrived before the request
+const MAX_WAIT_MS = 4 * 60 * 1000; // browsers stop a service worker event after ~5 min
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "pyterm-input" || !data.id) return;
+  const respond = waiting.get(data.id);
+  if (respond) {
+    waiting.delete(data.id);
+    respond(200, String(data.value ?? ""));
+  } else {
+    early.set(data.id, String(data.value ?? ""));
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname !== "/__pyterm__/read") return;
+  const id = url.searchParams.get("id") || "";
+
+  event.respondWith(
+    new Promise((resolve) => {
+      let timer = null;
+      const respond = (status, body) => {
+        clearTimeout(timer);
+        resolve(
+          new Response(status === 204 ? null : body, {
+            status,
+            headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Pyterm": "1" },
+          })
+        );
+      };
+      if (early.has(id)) {
+        const value = early.get(id);
+        early.delete(id);
+        respond(200, value);
+        return;
+      }
+      waiting.set(id, respond);
+      // 204 tells the worker to ask again, so a slow typist never hits the browser's limit
+      timer = setTimeout(() => {
+        if (waiting.get(id) === respond) waiting.delete(id);
+        respond(204, "");
+      }, MAX_WAIT_MS);
+    })
+  );
+});

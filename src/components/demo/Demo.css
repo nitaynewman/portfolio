@@ -1,0 +1,308 @@
+/* ── "Try it" button ─────────────────────────────────────────────── */
+.try-it-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid #00abf0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(0, 171, 240, 0.18), rgba(123, 92, 240, 0.18));
+  color: #ededed;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.try-it-btn:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, rgba(0, 171, 240, 0.35), rgba(123, 92, 240, 0.35));
+  box-shadow: 0 6px 20px rgba(0, 171, 240, 0.3);
+}
+.try-it-icon {
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  color: #00abf0;
+  font-size: 13px;
+}
+
+/* ── Modal ───────────────────────────────────────────────────────── */
+.demo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(3, 12, 20, 0.82);
+  backdrop-filter: blur(6px);
+  animation: demo-fade 0.2s ease;
+}
+.demo-panel {
+  width: min(1100px, 100%);
+  height: min(760px, 100%);
+  display: flex;
+  flex-direction: column;
+  background: #0b1f30;
+  border: 1px solid rgba(0, 171, 240, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 171, 240, 0.08);
+  overflow: hidden;
+  animation: demo-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.demo-panel--terminal {
+  width: min(900px, 100%);
+  height: min(620px, 100%);
+}
+.demo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(0, 171, 240, 0.18);
+}
+.demo-head h3 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  color: #ededed;
+}
+.demo-kicker {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #00abf0;
+}
+.demo-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.demo-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 237, 237, 0.2);
+  background: transparent;
+  color: #cfd8e0;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.demo-chip:hover {
+  border-color: #00abf0;
+  color: #fff;
+}
+.demo-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(237, 237, 237, 0.08);
+  color: #ededed;
+  font-size: 16px;
+  cursor: pointer;
+}
+.demo-close:hover {
+  background: rgba(255, 107, 107, 0.25);
+}
+.demo-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  display: flex;
+}
+
+/* ── Embedded site / Expo snack ──────────────────────────────────── */
+.demo-frame {
+  position: relative;
+  flex: 1;
+  margin: 0 auto;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  transition: width 0.35s ease;
+}
+.demo-frame--phone {
+  flex: none;
+  width: 390px;
+  max-width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  border: 10px solid #111a22;
+  box-shadow: 0 0 0 2px rgba(0, 171, 240, 0.35);
+}
+.demo-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.demo-frame-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #0b1f30;
+  color: #9fb3c4;
+}
+
+/* ── Python terminal ─────────────────────────────────────────────── */
+.pyterm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #050d14;
+  border: 1px solid rgba(0, 171, 240, 0.25);
+  font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  cursor: text;
+}
+.pyterm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #0d1b27;
+  border-bottom: 1px solid rgba(0, 171, 240, 0.15);
+  cursor: default;
+}
+.pyterm-dots {
+  display: flex;
+  gap: 6px;
+}
+.pyterm-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.pyterm-dots i:nth-child(2) {
+  background: #febc2e;
+}
+.pyterm-dots i:nth-child(3) {
+  background: #28c840;
+}
+.pyterm-title {
+  flex: 1;
+  text-align: center;
+  color: #7f97ab;
+  font-size: 13px;
+}
+.pyterm-actions {
+  display: flex;
+  gap: 6px;
+}
+.pyterm-actions button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 171, 240, 0.35);
+  background: transparent;
+  color: #bfe9fb;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pyterm-actions button:hover {
+  background: rgba(0, 171, 240, 0.15);
+}
+.pyterm-body {
+  flex: 1;
+  overflow: auto;
+  padding: 14px 16px;
+}
+.pyterm-screen {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #d6f3ff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.pyterm-inline {
+  display: inline;
+}
+.pyterm-inline input {
+  min-width: 2ch;
+  width: 60%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #7ee787;
+  font: inherit;
+  caret-color: #7ee787;
+  padding: 0;
+}
+.pyterm-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: #00abf0;
+  animation: pyterm-blink 1s steps(1) infinite;
+}
+.pyterm-loading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #9fd8f0;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.pyterm-loading small {
+  flex-basis: 100%;
+  color: #5d7a8f;
+}
+.pyterm-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 171, 240, 0.25);
+  border-top-color: #00abf0;
+  border-radius: 50%;
+  display: inline-block;
+  animation: pyterm-spin 0.8s linear infinite;
+}
+
+@keyframes pyterm-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes pyterm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes demo-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes demo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+
+@media (max-width: 640px) {
+  .demo-overlay {
+    padding: 0;
+  }
+  .demo-panel {
+    height: 100%;
+    border-radius: 0;
+  }
+  .demo-body {
+    padding: 8px;
+  }
+}

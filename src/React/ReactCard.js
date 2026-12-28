@@ -7,6 +7,7 @@ import {
 } from "react-vertical-timeline-component";
 import ReactPlayer from "react-player";
 import { FaGithub, FaGooglePlay, FaApple, FaExternalLinkAlt } from "react-icons/fa";
+import { TryItButton } from "../components/demo/DemoModal";
 
 // React Native cards: cyan -> violet, matching the site's navy + cyan palette
 export const NATIVE_GRADIENT = "linear-gradient(135deg, #00abf0 0%, #7b5cf0 100%)";
@@ -238,6 +239,9 @@ function NativeProjectItem({ project, accentColor, backgroundColor }) {
       )}
 
       <NativeLinks project={project} googlePlay={googlePlay} appStore={appStore} />
+      <div style={{ marginTop: "12px" }}>
+        <TryItButton project={project} />
+      </div>
 
       {carouselOpen && (
         <NativeCarousel
@@ -320,6 +324,10 @@ export default function ReactCard({ data, type = "web" }) {
                 </button>
               )}
 
+              <div style={{ margin: "14px 0 0" }}>
+                <TryItButton project={project} />
+              </div>
+
               {videoUrl && (
                 <ReactPlayer
                   className="video"
@@ -331,6 +339,7 @@ export default function ReactCard({ data, type = "web" }) {
                   loop
                   playing
                   muted
+                  config={project.thumbnail ? { file: { attributes: { poster: project.thumbnail } } } : undefined}
                 />
               )}
             </VerticalTimelineElement>

@@ -1,0 +1,599 @@
+.pylab-page {
+  background: #081b29;
+}
+
+.pylab {
+  --cyan: #00abf0;
+  --violet: #7b5cf0;
+  --ink: #ededed;
+  --muted: #8ea4b5;
+  --panel: #0c2133;
+  --line: rgba(0, 171, 240, 0.18);
+  --mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 40px 5% 120px;
+  color: var(--ink);
+}
+
+/* ── Terminal prompt header ──────────────────────────────────────── */
+.pylab-prompt {
+  font-family: var(--mono);
+  font-size: clamp(15px, 2.1vw, 22px);
+  padding: 18px 22px;
+  border-radius: 12px;
+  background: #050f18;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 0 40px rgba(0, 171, 240, 0.05);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.pylab-prompt-user {
+  color: #7ee787;
+}
+.pylab-prompt-sep {
+  color: var(--muted);
+}
+.pylab-prompt-path {
+  color: var(--cyan);
+}
+.pylab-prompt-cmd {
+  color: var(--ink);
+}
+.pylab-prompt-caret {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  margin-left: 4px;
+  vertical-align: text-bottom;
+  background: var(--cyan);
+  animation: pylab-blink 1.1s steps(1) infinite;
+}
+.pylab-stats {
+  margin: 16px 4px 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.pylab-stats b {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+/* ── Category filters ────────────────────────────────────────────── */
+.pylab-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0 34px;
+}
+.pylab-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(12, 33, 51, 0.7);
+  color: #cbd8e2;
+  font-family: var(--mono);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.pylab-filter:hover {
+  border-color: var(--cyan);
+  color: #fff;
+}
+.pylab-filter.is-active {
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 171, 240, 0.25);
+}
+.pylab-filter-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ── Grid & cards ────────────────────────────────────────────────── */
+.pylab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 26px;
+}
+.pylab-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  opacity: 0;
+  animation: pylab-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: calc(var(--i) * 45ms);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.pylab-card:hover {
+  transform: translateY(-6px);
+  border-color: rgba(0, 171, 240, 0.6);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 171, 240, 0.15),
+    0 0 40px rgba(0, 171, 240, 0.12);
+}
+.pylab-card-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #0a1b2a;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.pylab-dots {
+  display: flex;
+  gap: 5px;
+}
+.pylab-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.pylab-dots i:nth-child(2) {
+  background: #febc2e;
+}
+.pylab-dots i:nth-child(3) {
+  background: #28c840;
+}
+.pylab-card-file {
+  flex: 1;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pylab-card-tag {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 171, 240, 0.12);
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.pylab-card-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: none;
+  background: #04101a;
+  overflow: hidden;
+  cursor: pointer;
+}
+.pylab-cover-img,
+.pylab-cover-gen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pylab-card:hover .pylab-cover-img,
+.pylab-card:hover .pylab-cover-gen {
+  transform: scale(1.05);
+}
+.pylab-cover-gen {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px;
+  text-align: left;
+  background:
+    radial-gradient(circle at 85% 15%, hsla(var(--hue), 85%, 55%, 0.45), transparent 45%),
+    radial-gradient(circle at 10% 90%, hsla(var(--hue2), 80%, 55%, 0.35), transparent 50%),
+    linear-gradient(rgba(0, 171, 240, 0.06) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, rgba(0, 171, 240, 0.06) 1px, transparent 1px) 0 0 / 22px 22px,
+    #061523;
+}
+.pylab-cover-icon {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  font-size: 44px;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.5));
+}
+.pylab-cover-code {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #cfe6f5;
+  background: none;
+}
+.pylab-cover-code .k {
+  color: #ff7b72;
+}
+.pylab-cover-code .f {
+  color: #d2a8ff;
+}
+.pylab-cover-code .s {
+  color: #a5d6ff;
+}
+
+/* the warmed <video> goes here for a silent hover preview */
+.pylab-slot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.pylab-card-media.is-previewing .pylab-slot {
+  opacity: 1;
+}
+.pylab-slot .pylab-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pylab-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(8, 27, 41, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(4px);
+  transform: translate(-50%, -50%);
+  transition: transform 0.25s ease, background 0.25s ease, opacity 0.3s ease;
+}
+.pylab-play svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+  margin-left: 4px;
+}
+.pylab-card-media:hover .pylab-play {
+  transform: translate(-50%, -50%) scale(1.12);
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+.pylab-card-media.is-previewing .pylab-play {
+  opacity: 0.85;
+}
+
+.pylab-card-body {
+  flex: 1;
+  padding: 16px 18px 6px;
+}
+.pylab-card-body h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  color: #fff;
+}
+.pylab-card-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pylab-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 16px;
+}
+.pylab-card-actions .try-it-btn {
+  padding: 7px 13px;
+  font-size: 13px;
+}
+.pylab-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #cbd8e2;
+  border: 1px solid var(--line);
+  font-size: 17px;
+  transition: all 0.2s ease;
+}
+.pylab-icon-link:hover {
+  color: #fff;
+  border-color: var(--cyan);
+}
+.pylab-more {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: var(--cyan);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pylab-more:hover {
+  text-decoration: underline;
+}
+
+.pylab-loading,
+.pylab-error {
+  text-align: center;
+  padding: 60px 0;
+  color: var(--muted);
+}
+.pylab-error {
+  color: #ff8b8b;
+}
+.pylab-error button {
+  margin-top: 12px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid #ff8b8b;
+  background: transparent;
+  color: #ff8b8b;
+  cursor: pointer;
+}
+
+/* ── Theater ─────────────────────────────────────────────────────── */
+.pylab-theater {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: rgba(3, 10, 17, 0.88);
+  backdrop-filter: blur(8px);
+  animation: pylab-fade 0.3s ease;
+  --cyan: #00abf0;
+  --violet: #7b5cf0;
+  --muted: #8ea4b5;
+  --line: rgba(0, 171, 240, 0.18);
+  --mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+}
+.pylab-theater.is-closing {
+  animation: pylab-fade-out 0.22s ease forwards;
+}
+.pylab-theater-inner {
+  position: relative;
+  width: min(1280px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 26px;
+  align-items: center;
+}
+.pylab-theater-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 171, 240, 0.25);
+  transform-origin: top left;
+  will-change: transform;
+}
+.pylab-theater-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+.pylab-theater-poster.is-hidden {
+  opacity: 0;
+}
+.pylab-theater-poster .pylab-cover-img,
+.pylab-theater-poster .pylab-cover-gen {
+  transform: none;
+}
+.pylab-theater-buffer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
+  background-size: 200% 100%;
+  animation: pylab-shimmer 1.1s linear infinite;
+}
+.pylab-theater-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.pylab-theater-slot .pylab-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.pylab-theater-novideo {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #cbd8e2;
+  font-size: 13px;
+}
+
+.pylab-theater-info {
+  color: #ededed;
+  animation: pylab-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both;
+}
+.pylab-theater-info h2 {
+  margin: 12px 0 12px;
+  font-size: 30px;
+  line-height: 1.15;
+}
+.pylab-theater-info p {
+  margin: 0;
+  color: #b3c4d1;
+  font-size: 15px;
+  line-height: 1.65;
+  max-height: 38vh;
+  overflow: auto;
+}
+.pylab-theater-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.pylab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 237, 237, 0.25);
+  color: #ededed;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+.pylab-btn:hover {
+  border-color: var(--cyan);
+  color: #fff;
+  background: rgba(0, 171, 240, 0.12);
+}
+.pylab-theater-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 30px;
+  font-family: var(--mono);
+  color: var(--muted);
+  font-size: 14px;
+}
+.pylab-theater-nav button {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(12, 33, 51, 0.8);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.pylab-theater-nav button:hover {
+  border-color: var(--cyan);
+  background: rgba(0, 171, 240, 0.2);
+}
+.pylab-theater-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  z-index: 5;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #0c2133;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pylab-theater-close:hover {
+  background: #ff5f57;
+  border-color: #ff5f57;
+}
+
+@media (max-width: 960px) {
+  .pylab-theater {
+    padding: 16px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+  .pylab-theater-inner {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    margin-top: 30px;
+  }
+  .pylab-theater-close {
+    top: -34px;
+    right: 0;
+  }
+  .pylab-theater-info p {
+    max-height: none;
+  }
+}
+@media (max-width: 480px) {
+  .pylab-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* `translate`, not `transform`, so the kept end state doesn't block the hover lift */
+@keyframes pylab-rise {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes pylab-slide {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+}
+@keyframes pylab-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pylab-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pylab-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes pylab-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pylab-card,
+  .pylab-theater-info {
+    animation: none;
+    opacity: 1;
+  }
+}

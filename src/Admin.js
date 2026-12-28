@@ -1,5 +1,8 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import "./Admin.css";
+import ThumbnailPicker from "./admin/ThumbnailPicker";
+import DemoModal from "./components/demo/DemoModal";
+import { getDemo, toRawGithubUrl } from "./components/demo/demoUtils";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -120,11 +123,18 @@ const EMPTY_FORM = {
   project_type: "Python_Projects",
   category: "",
   customCategory: "",
+  moveCategory: "", // Python / Security edit: the category the project is saved in
   title: "",
   git_url: "",
   paragraph: "",
   url: "",
   video: null,
+  thumbnail: null,
+  removeThumbnail: false,
+  // "Try it" demo
+  demoType: "",
+  demoFiles: "",
+  demoUrl: "",
   // React Native
   nativeImages: [],
   nativeIcon: null,
@@ -147,6 +157,7 @@ const PROJECT_CATEGORIES = {
     "webscraping",
     "Tkinter GUI",
     "Games",
+    "Microservices",
     "Other",
   ],
   React_Projects: ["React_Apps", "React_Native_Apps"],
@@ -179,77 +190,210 @@ const SECURITY_TAGS = {
   ],
 };
 
+// Which "Try it" kinds each kind of project can have.
+const DEMO_OPTIONS = {
+  python: [
+    { value: "terminal", label: "Terminal: runs the Python code in the visitor's browser" },
+    { value: "embed", label: "Embed a link: a hosted app, Trinket (turtle / GUI games), Replit…" },
+  ],
+  react: [{ value: "embed", label: "Live site: the app opens inside the page" }],
+  js: [{ value: "embed", label: "Live site: the app opens inside the page" }],
+  native: [
+    { value: "expo", label: "Expo Snack: the app runs in a phone frame" },
+    { value: "embed", label: "Embed a link: a web build of the app" },
+  ],
+};
+
+// The project kind of the current selection (python, react, native, js, security).
+function kindOf(form) {
+  if (form.project_type === "Python_Projects") return "python";
+  if (form.project_type === "Js_Projects") return "js";
+  if (form.project_type === "Security_Projects") return "security";
+  if (form.project_type === "React_Projects") {
+    if (form.category === "React_Native_Apps") return "native";
+    if (form.category === "React_Apps") return "react";
+  }
+  return null;
+}
+
+// GET url + how to read the list out of the response, for the projects that can be edited.
+function listSource(kind, category) {
+  switch (kind) {
+    case "python":
+      return { url: `${API_BASE_URL}/data/python`, pick: (d) => (category ? d[category] || [] : []) };
+    case "react":
+      return { url: `${API_BASE_URL}/data/react/React_Apps`, pick: (d) => d.React_Apps || [] };
+    case "native":
+      return { url: `${API_BASE_URL}/data/react/React_Native_Apps`, pick: (d) => d.React_Native_Apps || [] };
+    case "js":
+      return { url: `${API_BASE_URL}/data/js`, pick: (d) => d.Js_App || [] };
+    case "security":
+      return category
+        ? { url: `${API_BASE_URL}/data/security/${encodeURIComponent(category)}`, pick: (d) => d[category] || [] }
+        : null;
+    default:
+      return null;
+  }
+}
+
+function updateUrl(kind, id) {
+  return {
+    python: `${API_BASE_URL}/data/python/item/${id}`,
+    react: `${API_BASE_URL}/data/react/${id}`,
+    native: `${API_BASE_URL}/data/react/native/${id}`,
+    js: `${API_BASE_URL}/data/js/${id}`,
+    security: `${API_BASE_URL}/data/security/item/${id}`,
+  }[kind];
+}
+
+function parseNativeMedia(raw) {
+  try {
+    const parsed = JSON.parse(raw || "{}");
+    if (Array.isArray(parsed)) return { images: parsed.filter(Boolean), icon: "", google_play: "", app_store: "" };
+    return {
+      images: (parsed.images || []).filter(Boolean),
+      icon: parsed.icon || "",
+      google_play: parsed.google_play || "",
+      app_store: parsed.app_store || "",
+    };
+  } catch (_) {
+    return { images: [], icon: "", google_play: "", app_store: "" };
+  }
+}
+
+// The demo the form describes, as the JSON the backend stores ("" = no demo).
+function demoFromForm(form) {
+  if (!form.demoType) return "";
+  if (form.demoType === "terminal") {
+    const files = form.demoFiles
+      .split(/\s+/)
+      .map(toRawGithubUrl)
+      .filter(Boolean);
+    return files.length ? JSON.stringify({ type: "terminal", files }) : "";
+  }
+  const url = form.demoUrl.trim();
+  return url ? JSON.stringify({ type: form.demoType, url }) : "";
+}
+
+function demoToForm(project) {
+  const demo = getDemo(project);
+  if (!demo) return { demoType: "", demoFiles: "", demoUrl: "" };
+  return {
+    demoType: demo.type,
+    demoFiles: demo.type === "terminal" ? demo.files.join("\n") : "",
+    demoUrl: demo.type !== "terminal" ? demo.url : "",
+  };
+}
+
+function clearSiteCaches() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("cache_"))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (_) {}
+}
+
 export default function AdminAddProject() {
   const [adminPassword, setAdminPassword] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
-  // React Native: existing apps, and the one being edited (null = adding a new app)
-  const [nativeProjects, setNativeProjects] = useState([]);
+  // existing projects of the selected kind/category, and the one being edited (null = adding)
+  const [items, setItems] = useState([]);
+  const [pythonCategories, setPythonCategories] = useState([]);
   const [editingId, setEditingId] = useState(null);
+  const [previewDemo, setPreviewDemo] = useState(null);
+  const formRef = useRef(null);
 
-  const isReactNative = formData.project_type === "React_Projects" && formData.category === "React_Native_Apps";
+  const kind = kindOf(formData);
+  const category = formData.category === "Other" ? formData.customCategory : formData.category;
+  // a brand-new custom category has nothing to edit yet
+  const listCategory = formData.category === "Other" ? "" : formData.category;
+
+  const loadItems = useCallback(() => {
+    const source = listSource(kind, listCategory);
+    if (!source) {
+      setItems([]);
+      return;
+    }
+    fetch(source.url)
+      .then((r) => r.json())
+      .then((d) => {
+        if (kind === "python") setPythonCategories(Object.keys(d || {}));
+        setItems(source.pick(d || {}));
+      })
+      .catch(() => setItems([]));
+  }, [kind, listCategory]);
 
   useEffect(() => {
-    if (!adminPassword || !isReactNative) return;
-    fetch(`${API_BASE_URL}/data/react/React_Native_Apps`)
-      .then((r) => r.json())
-      .then((d) => setNativeProjects(d.React_Native_Apps || []))
-      .catch(() => setNativeProjects([]));
-  }, [adminPassword, isReactNative]);
+    if (adminPassword) loadItems();
+  }, [adminPassword, loadItems]);
 
   if (!adminPassword) {
     return <AdminPasswordGate onAuthenticated={setAdminPassword} />;
   }
 
-  const isSecurity = formData.project_type === "Security_Projects";
-  const editingProject = editingId ? nativeProjects.find((p) => p.id === editingId) : null;
-  const editingMedia = (() => {
-    try {
-      const parsed = JSON.parse(editingProject?.video || "{}");
-      if (Array.isArray(parsed)) return { images: parsed.filter(Boolean), icon: "", google_play: "", app_store: "" };
-      return {
-        images: (parsed.images || []).filter(Boolean),
-        icon: parsed.icon || "",
-        google_play: parsed.google_play || "",
-        app_store: parsed.app_store || "",
-      };
-    } catch (_) {
-      return { images: [], icon: "", google_play: "", app_store: "" };
-    }
-  })();
+  const isSecurity = kind === "security";
+  const isReactNative = kind === "native";
+  const hasVideo = kind === "python" || kind === "react" || kind === "js";
+  const editing = editingId ? items.find((p) => p.id === editingId) : null;
+  const editingMedia = isReactNative ? parseNativeMedia(editing?.video) : null;
 
-  const selectNativeProject = (e) => {
+  const pythonCategoryList = Array.from(
+    new Set([...PROJECT_CATEGORIES.Python_Projects.filter((c) => c !== "Other"), ...pythonCategories])
+  );
+  const categoryOptions =
+    formData.project_type === "Python_Projects" ? [...pythonCategoryList, "Other"] : PROJECT_CATEGORIES[formData.project_type];
+
+  const selectProject = (e) => {
     const id = e.target.value ? Number(e.target.value) : null;
     setEditingId(id);
-    const p = nativeProjects.find((x) => x.id === id);
-    let links = {};
-    try {
-      const m = JSON.parse(p?.video || "{}");
-      if (m && !Array.isArray(m)) links = m;
-    } catch (_) {}
+    setMessage({ text: "", type: "" });
+    const p = items.find((x) => x.id === id);
+    const media = isReactNative ? parseNativeMedia(p?.video) : null;
+    const tags = (p?.tags || "").split(",").map((t) => t.trim()).filter(Boolean);
     setFormData((prev) => ({
       ...prev,
       title: p?.title || "",
       git_url: p?.git_url || "",
       paragraph: p?.paragraph || "",
       url: p?.url || "",
-      google_play_url: links.google_play || "",
-      app_store_url: links.app_store || "",
+      link: p?.link || "",
+      tags: tags.join(", "),
+      selectedTags: tags,
+      moveCategory: p?.type || "",
+      google_play_url: media?.google_play || "",
+      app_store_url: media?.app_store || "",
+      video: null,
+      thumbnail: null,
+      removeThumbnail: false,
+      image: null,
       nativeImages: [],
       nativeIcon: null,
+      ...demoToForm(p),
     }));
   };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    if (name === "project_type" || name === "category") setEditingId(null);
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-      ...(name === "project_type" ? { category: "", customCategory: "", selectedTags: [], tags: "" } : {}),
-      ...(name === "category" ? { customCategory: "", selectedTags: [], tags: "" } : {}),
-    }));
+    if (name === "project_type" || name === "category") {
+      // a new type/category: keep what was typed for a new project, but not an edited project's values
+      const wasEditing = !!editingId;
+      setEditingId(null);
+      setFormData((prev) => ({
+        ...(wasEditing ? EMPTY_FORM : prev),
+        project_type: name === "project_type" ? value : prev.project_type,
+        category: name === "category" ? value : name === "project_type" ? "" : prev.category,
+        customCategory: "",
+        selectedTags: [],
+        tags: "",
+        demoType: "",
+        demoFiles: "",
+        demoUrl: "",
+      }));
+      return;
+    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const toggleTag = (tag) => {
@@ -274,7 +418,7 @@ export default function AdminAddProject() {
 
   const handleFileChange = (e) => {
     const { name } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: e.target.files[0] }));
+    setFormData((prev) => ({ ...prev, [name]: e.target.files[0] || null }));
   };
 
   const handleSubmit = async (e) => {
@@ -284,89 +428,92 @@ export default function AdminAddProject() {
 
     try {
       const body = new FormData();
+      const demo = demoFromForm(formData);
+      if (formData.demoType && !demo) throw new Error("Fill in the demo link, or set 'Try it' to None.");
       let endpoint = "";
 
+      body.append("title", formData.title);
+      body.append("paragraph", formData.paragraph);
+
       if (isSecurity) {
-        body.append("title", formData.title);
-        body.append("paragraph", formData.paragraph);
         body.append("link", formData.link || "");
         body.append("tags", formData.tags || "");
         if (formData.image) body.append("image", formData.image);
-        endpoint = `${API_BASE_URL}/data/security/${formData.category}`;
-      } else if (isReactNative) {
-        body.append("title", formData.title);
-        body.append("git_url", formData.git_url);
-        body.append("paragraph", formData.paragraph);
-        body.append("url", formData.url || "");
-        body.append("google_play_url", formData.google_play_url || "");
-        body.append("app_store_url", formData.app_store_url || "");
-        formData.nativeImages.forEach((img, i) => body.append(`image${i + 1}`, img));
-        if (formData.nativeIcon) body.append("icon", formData.nativeIcon);
-        endpoint = editingId
-          ? `${API_BASE_URL}/data/react/native/${editingId}`
-          : `${API_BASE_URL}/data/react/native`;
+        if (editing && formData.moveCategory) body.append("category", formData.moveCategory);
+        endpoint = `${API_BASE_URL}/data/security/${encodeURIComponent(category)}`;
       } else {
-        body.append("title", formData.title);
         body.append("git_url", formData.git_url);
-        body.append("paragraph", formData.paragraph);
-        body.append("url", formData.url);
-        if (formData.video) body.append("video", formData.video);
-
-        if (formData.project_type === "Python_Projects") {
-          const cat = formData.category === "Other" ? formData.customCategory : formData.category;
-          endpoint = `${API_BASE_URL}/data/python/${cat}`;
-        } else if (formData.project_type === "React_Projects") {
-          endpoint = `${API_BASE_URL}/data/react`;
-        } else if (formData.project_type === "Js_Projects") {
-          endpoint = `${API_BASE_URL}/data/js`;
+        body.append("url", formData.url || "");
+        if (isReactNative) {
+          body.append("google_play_url", formData.google_play_url || "");
+          body.append("app_store_url", formData.app_store_url || "");
+          formData.nativeImages.forEach((img, i) => body.append(`image${i + 1}`, img));
+          if (formData.nativeIcon) body.append("icon", formData.nativeIcon);
+          endpoint = `${API_BASE_URL}/data/react/native`;
+        } else {
+          if (formData.video) body.append("video", formData.video);
+          if (formData.thumbnail) body.append("thumbnail", formData.thumbnail);
+          if (editing && formData.removeThumbnail && !formData.thumbnail) body.append("remove_thumbnail", "true");
+          if (kind === "python") {
+            if (editing && formData.moveCategory.trim()) body.append("category", formData.moveCategory.trim());
+            endpoint = `${API_BASE_URL}/data/python/${encodeURIComponent(category)}`;
+          } else if (kind === "react") {
+            endpoint = `${API_BASE_URL}/data/react`;
+          } else {
+            endpoint = `${API_BASE_URL}/data/js`;
+          }
         }
+        // only send the demo when it changed, so an edit never touches it by accident
+        const original = editing ? demoFromForm({ ...EMPTY_FORM, ...demoToForm(editing) }) : "";
+        if (demo !== original) body.append("demo", demo);
       }
 
-      const isEdit = isReactNative && editingId;
+      if (editing) endpoint = updateUrl(kind, editing.id);
       const response = await fetch(endpoint, {
-        method: isEdit ? "PUT" : "POST",
+        method: editing ? "PUT" : "POST",
         headers: { "X-Admin-Password": adminPassword },
         body,
       });
 
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || "Failed to save project");
-
-      setMessage({ text: isEdit ? "Project updated successfully!" : "Project added successfully!", type: "success" });
-      if (isReactNative) {
-        // stay on React Native, refresh the list of existing apps
-        setFormData({ ...EMPTY_FORM, project_type: "React_Projects", category: "React_Native_Apps" });
-        setEditingId(null);
-        fetch(`${API_BASE_URL}/data/react/React_Native_Apps`)
-          .then((r) => r.json())
-          .then((d) => setNativeProjects(d.React_Native_Apps || []))
-          .catch(() => {});
-        localStorage.removeItem("cache_react_projects");
-      } else {
-        setFormData(EMPTY_FORM);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail || "");
+        throw new Error(detail || `Failed to save project (HTTP ${response.status})`);
       }
-      e.target.reset();
+
+      setMessage({ text: editing ? "Project updated successfully!" : "Project added successfully!", type: "success" });
+      clearSiteCaches();
+      setEditingId(null);
+      setFormData((prev) => ({
+        ...EMPTY_FORM,
+        project_type: prev.project_type,
+        category: prev.category,
+        customCategory: prev.customCategory,
+      }));
+      formRef.current?.reset();
+      loadItems();
     } catch (error) {
-      setMessage({ text: error.message || "Failed to add project", type: "error" });
+      setMessage({ text: error.message || "Failed to save project", type: "error" });
     } finally {
       setLoading(false);
     }
   };
 
-  const hasCategories =
-    formData.project_type === "Python_Projects" ||
-    formData.project_type === "React_Projects" ||
-    formData.project_type === "Security_Projects";
+  const hasCategories = formData.project_type !== "Js_Projects";
+  const canListItems = !!listSource(kind, listCategory) && (kind !== "python" || !!listCategory);
+
+  const demoOptions = DEMO_OPTIONS[kind] || [];
+  const demoJson = demoFromForm(formData);
 
   return (
     <div className="admin-container">
-      <h1>Add New Project</h1>
+      <h1>{editing ? "Edit Project" : "Add New Project"}</h1>
 
       {message.text && (
         <div className={`message ${message.type}`}>{message.text}</div>
       )}
 
-      <form onSubmit={handleSubmit} className="project-form">
+      <form ref={formRef} onSubmit={handleSubmit} className="project-form">
 
         {/* Project Type */}
         <div className="form-group">
@@ -387,52 +534,84 @@ export default function AdminAddProject() {
 
         {/* Category */}
         {hasCategories && (
-          <>
-            <div className="form-group">
-              <label htmlFor="category">Category *</label>
-              <select
-                id="category"
-                name="category"
-                value={formData.category}
-                onChange={handleInputChange}
-                required
-              >
-                <option value="">Select a category</option>
-                {PROJECT_CATEGORIES[formData.project_type].map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat === "React_Native_Apps" ? "React Native Apps" : cat}
-                  </option>
-                ))}
+          <div className="form-group">
+            <label htmlFor="category">Category *</label>
+            <select
+              id="category"
+              name="category"
+              value={formData.category}
+              onChange={handleInputChange}
+              required
+            >
+              <option value="">Select a category</option>
+              {categoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat === "React_Native_Apps" ? "React Native Apps" : cat === "React_Apps" ? "React Web Apps" : cat}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {formData.category === "Other" && (
+          <div className="form-group">
+            <label htmlFor="customCategory">Custom Category *</label>
+            <input
+              type="text"
+              id="customCategory"
+              name="customCategory"
+              value={formData.customCategory}
+              onChange={handleInputChange}
+              required
+              placeholder="Enter custom category name"
+            />
+          </div>
+        )}
+
+        {/* Add or edit */}
+        {canListItems && (
+          <div className="form-group admin-mode">
+            <label htmlFor="existing">Add or edit</label>
+            <select id="existing" value={editingId || ""} onChange={selectProject}>
+              <option value="">+ Add a new project</option>
+              {items.map((p) => (
+                <option key={p.id} value={p.id}>Edit: {p.title}</option>
+              ))}
+            </select>
+            {editing && (
+              <small className="admin-hint">
+                Editing <b>{editing.title}</b>. Fields you don't change keep their saved values.{" "}
+                <button type="button" className="admin-link-btn" onClick={() => selectProject({ target: { value: "" } })}>
+                  Cancel editing
+                </button>
+              </small>
+            )}
+          </div>
+        )}
+
+        {editing && (kind === "python" || isSecurity) && (
+          <div className="form-group">
+            <label htmlFor="moveCategory">Saved in category</label>
+            {isSecurity ? (
+              <select id="moveCategory" name="moveCategory" value={formData.moveCategory} onChange={handleInputChange}>
+                {PROJECT_CATEGORIES.Security_Projects.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-            </div>
-
-            {isReactNative && (
-              <div className="form-group">
-                <label htmlFor="native_existing">Add or edit</label>
-                <select id="native_existing" value={editingId || ""} onChange={selectNativeProject}>
-                  <option value="">+ Add a new app</option>
-                  {nativeProjects.map((p) => (
-                    <option key={p.id} value={p.id}>Edit: {p.title}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {formData.category === "Other" && (
-              <div className="form-group">
-                <label htmlFor="customCategory">Custom Category *</label>
+            ) : (
+              <>
                 <input
-                  type="text"
-                  id="customCategory"
-                  name="customCategory"
-                  value={formData.customCategory}
+                  id="moveCategory"
+                  name="moveCategory"
+                  list="python-categories"
+                  value={formData.moveCategory}
                   onChange={handleInputChange}
-                  required
-                  placeholder="Enter custom category name"
                 />
-              </div>
+                <datalist id="python-categories">
+                  {pythonCategoryList.map((c) => <option key={c} value={c} />)}
+                </datalist>
+              </>
             )}
-          </>
+            <small className="admin-hint">Change it to move the project to another category.</small>
+          </div>
         )}
 
         {/* Title */}
@@ -490,6 +669,13 @@ export default function AdminAddProject() {
                       {tag}
                     </button>
                   ))}
+                  {formData.selectedTags
+                    .filter((t) => !SECURITY_TAGS[formData.category].includes(t))
+                    .map((tag) => (
+                      <button key={tag} type="button" className="tag-chip tag-chip--active" onClick={() => toggleTag(tag)}>
+                        {tag}
+                      </button>
+                    ))}
                 </div>
                 <div className="custom-tag-row">
                   <input
@@ -514,6 +700,9 @@ export default function AdminAddProject() {
 
             <div className="form-group">
               <label htmlFor="image">Screenshot / Diagram (Optional)</label>
+              {editing?.image && !formData.image && (
+                <img className="admin-current-media" src={editing.image} alt="current" />
+              )}
               <input
                 type="file"
                 id="image"
@@ -521,11 +710,7 @@ export default function AdminAddProject() {
                 onChange={handleFileChange}
                 accept="image/*"
               />
-              {formData.image && (
-                <small style={{ marginTop: "5px", color: "#666" }}>
-                  Selected: {formData.image.name}
-                </small>
-              )}
+              {editing?.image && <small className="admin-hint">Choose a new image to replace the current one.</small>}
             </div>
           </>
         ) : (
@@ -555,7 +740,7 @@ export default function AdminAddProject() {
               />
             </div>
 
-            {isReactNative ? (
+            {isReactNative && (
               <>
                 <div className="form-group">
                   <label htmlFor="google_play_url">Google Play link (Optional)</label>
@@ -601,7 +786,7 @@ export default function AdminAddProject() {
                     </div>
                   )}
                 </div>
-                {editingProject && (editingMedia.images.length > 0 || editingMedia.icon) && (
+                {editing && (editingMedia.images.length > 0 || editingMedia.icon) && (
                   <div className="form-group">
                     <label>Current images</label>
                     <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -632,21 +817,107 @@ export default function AdminAddProject() {
                   />
                 </div>
               </>
-            ) : (
-              <div className="form-group">
-                <label htmlFor="video">Video File *</label>
-                <input
-                  type="file"
-                  id="video"
-                  name="video"
-                  onChange={handleFileChange}
-                  accept="video/*"
-                  required
-                />
-                {formData.video && (
-                  <small style={{ marginTop: "5px", color: "#666" }}>
-                    Selected: {formData.video.name}
-                  </small>
+            )}
+
+            {hasVideo && (
+              <>
+                <div className="form-group">
+                  <label htmlFor="video">Video File {editing ? "(Optional)" : "*"}</label>
+                  {editing?.video && !formData.video && (
+                    <video
+                      className="admin-current-media"
+                      src={editing.video}
+                      poster={editing.thumbnail || undefined}
+                      controls
+                      preload="none"
+                    />
+                  )}
+                  <input
+                    type="file"
+                    id="video"
+                    name="video"
+                    onChange={handleFileChange}
+                    accept="video/*"
+                    required={!editing}
+                  />
+                  {editing?.video && <small className="admin-hint">Choose a new video to replace the current one.</small>}
+                </div>
+
+                <div className="form-group">
+                  <label>Thumbnail</label>
+                  <ThumbnailPicker
+                    key={editing ? editing.id : "new"}
+                    value={formData.thumbnail}
+                    onChange={(file) => setFormData((prev) => ({ ...prev, thumbnail: file }))}
+                    currentUrl={editing?.thumbnail || ""}
+                    removed={formData.removeThumbnail}
+                    onRemovedChange={(removed) => setFormData((prev) => ({ ...prev, removeThumbnail: removed }))}
+                    videoSource={formData.video || editing?.video || null}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Try it */}
+            {demoOptions.length > 0 && (
+              <div className="form-group admin-demo">
+                <label htmlFor="demoType">"Try it" on the website</label>
+                <select id="demoType" name="demoType" value={formData.demoType} onChange={handleInputChange}>
+                  <option value="">None</option>
+                  {demoOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+
+                {formData.demoType === "terminal" && (
+                  <>
+                    <textarea
+                      name="demoFiles"
+                      value={formData.demoFiles}
+                      onChange={handleInputChange}
+                      rows="3"
+                      placeholder={"https://github.com/you/repo/blob/main/main.py\nhttps://github.com/you/repo/blob/main/helpers.py"}
+                    />
+                    <small className="admin-hint">
+                      GitHub links to the files, one per line, the file to run first. Data files (.txt, .csv, .json) can
+                      be listed too. It runs Python in the browser, so terminal programs work (input/print); programs that
+                      open a window (turtle, tkinter, pygame) or drive a browser (selenium) need the "Embed a link" option.
+                    </small>
+                  </>
+                )}
+
+                {(formData.demoType === "embed" || formData.demoType === "expo") && (
+                  <>
+                    <input
+                      type="url"
+                      name="demoUrl"
+                      value={formData.demoUrl}
+                      onChange={handleInputChange}
+                      placeholder={formData.demoType === "expo" ? "https://snack.expo.dev/@you/your-app" : "https://..."}
+                    />
+                    <small className="admin-hint">
+                      {formData.demoType === "expo"
+                        ? "The Snack's link. Visitors get the app running in a phone frame."
+                        : "The page opens inside the site. Some sites refuse to be embedded; visitors can still open them in a new tab."}{" "}
+                      {formData.demoType === "embed" && formData.url && formData.demoUrl !== formData.url && (
+                        <button
+                          type="button"
+                          className="admin-link-btn"
+                          onClick={() => setFormData((prev) => ({ ...prev, demoUrl: prev.url }))}
+                        >
+                          Use the project URL
+                        </button>
+                      )}
+                    </small>
+                  </>
+                )}
+
+                {demoJson && (
+                  <button
+                    type="button"
+                    className="admin-ghost-btn admin-test-btn"
+                    onClick={() => setPreviewDemo({ title: formData.title || "Preview", demo: JSON.parse(demoJson) })}
+                  >
+                    ▶ Test it
+                  </button>
                 )}
               </div>
             )}
@@ -654,11 +925,13 @@ export default function AdminAddProject() {
         )}
 
         <button type="submit" className="submit-btn" disabled={loading}>
-          {isReactNative && editingId
+          {editing
             ? (loading ? "Saving..." : "Save Changes")
             : (loading ? "Adding Project..." : "Add Project")}
         </button>
       </form>
+
+      {previewDemo && <DemoModal project={previewDemo} onClose={() => setPreviewDemo(null)} />}
     </div>
   );
 }
