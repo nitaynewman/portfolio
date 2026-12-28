@@ -413,3 +413,149 @@
     padding: 8px;
   }
 }
+
+/* ── tkinter windows in the terminal ─────────────────────────────────────── */
+.tk-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, rgba(0, 171, 240, 0.08), transparent 70%);
+}
+.tk-fit {
+  flex: none;
+}
+.tk-fit-inner {
+  width: max-content;
+  transform-origin: top left;
+}
+.tk-window {
+  display: inline-flex;
+  flex-direction: column;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: #f0f0f0;
+  color: #000;
+  font-family: "Segoe UI", system-ui, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+}
+.tk-window--floating {
+  position: absolute;
+  z-index: 3;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 40px);
+  overflow: auto;
+}
+.tk-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 30px;
+  padding: 0 4px 0 12px;
+  background: #fff;
+  border-bottom: 1px solid #e3e3e3;
+  color: #1a1a1a;
+  font: 12px "Segoe UI", system-ui, Arial, sans-serif;
+  user-select: none;
+}
+.tk-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-close {
+  width: 38px;
+  height: 26px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #1a1a1a;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tk-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+.tk-window button.tkw-btn {
+  font-family: inherit;
+  margin: 0;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.tk-window button.tkw-btn:hover:not(:disabled) {
+  background: var(--tkw-hover) !important;
+}
+.tk-window button.tkw-btn:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+.tk-window button.tkw-btn--ctk:active:not(:disabled) {
+  filter: brightness(0.9);
+}
+.tk-window .tkw-entry,
+.tk-window .tkw-text {
+  outline: none;
+  margin: 0;
+}
+.tk-window .tkw-entry:focus,
+.tk-window .tkw-text:focus {
+  box-shadow: 0 0 0 1px #0078d7;
+}
+.tk-window .tkw-listbox:focus {
+  outline: 1px dotted #555;
+}
+.tkw-listbox-item {
+  padding: 0 2px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.tk-window img {
+  max-width: none;
+  user-select: none;
+}
+.tk-window svg text {
+  user-select: none;
+}
+.tk-window .tkw-scrollframe {
+  scrollbar-width: thin;
+}
+.tk-dialog {
+  z-index: 5;
+}
+.tk-dialog-msg {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  white-space: pre-wrap;
+  color: #d3dee6;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.tk-dialog-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #00abf0;
+  color: #04111a;
+  font-weight: 700;
+}
+.tk-dialog-icon--warning {
+  background: #f5b400;
+}
+.tk-dialog-icon--error {
+  background: #ff5a5f;
+  color: #fff;
+}

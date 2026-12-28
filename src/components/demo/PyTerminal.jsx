@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { fileNameOf } from "./demoUtils";
 import TurtleStage from "./TurtleStage";
+import TkStage from "./TkStage";
 
-const SW_URL = "/pyterm-sw.js?v=2"; // bump when pyterm-sw.js changes, so browsers swap it in
+const SW_URL = "/pyterm-sw.js?v=3"; // bump when pyterm-sw.js changes, so browsers swap it in
 const WORKER_URL = "/pyterm-worker.js";
 const MAX_OUTPUT = 200000;
 
@@ -56,6 +57,9 @@ export default function PyTerminal({ files, autoStart = true }) {
   const [scene, setScene] = useState(null);
   const [images, setImages] = useState({});
   const [dialog, setDialog] = useState(null);
+  // tkinter windows: the window tree to draw
+  const [tk, setTk] = useState(null);
+  const tkRef = useRef(null);
   const sessionRef = useRef("");
   const sceneRef = useRef(null);
   const workerRef = useRef(null);
@@ -96,9 +100,11 @@ export default function PyTerminal({ files, autoStart = true }) {
     setScreen("");
     setValue("");
     setScene(null);
+    setTk(null);
     setImages({});
     setDialog(null);
-    sessionRef.current = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const session = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionRef.current = session;
     setPhase("loading");
     setStatusText("Preparing the terminal…");
 
@@ -108,6 +114,9 @@ export default function PyTerminal({ files, autoStart = true }) {
     } catch (_) {
       canType = false;
     }
+    // a newer start (Restart, or React running effects twice) replaced this one while it waited:
+    // starting a second Python here would share the session and take half the clicks
+    if (sessionRef.current !== session) return;
     if (!canType) {
       write("[Typing isn't available in this browser tab. Reload the page to enable it.]", "sys");
     }
@@ -145,6 +154,21 @@ export default function PyTerminal({ files, autoStart = true }) {
                 sceneRef.current = null;
               }
             });
+          } else if (msg.kind === "tk") {
+            tkRef.current = msg.data;
+            requestAnimationFrame(() => {
+              if (tkRef.current) {
+                setTk(JSON.parse(tkRef.current));
+                tkRef.current = null;
+              }
+            });
+          } else if (msg.kind === "clipboard") {
+            try {
+              const { text } = JSON.parse(msg.data);
+              if (navigator.clipboard && document.hasFocus()) navigator.clipboard.writeText(text).catch(() => {});
+            } catch (_) {
+              /* clipboard is optional */
+            }
           } else if (msg.kind === "image") {
             const { name, url } = JSON.parse(msg.data);
             const img = new Image();
@@ -174,7 +198,7 @@ export default function PyTerminal({ files, autoStart = true }) {
       setPhase("failed");
       write(`[The terminal stopped: ${e.message || "unknown error"}]`, "sys");
     };
-    worker.postMessage({ type: "run", files, session: sessionRef.current });
+    worker.postMessage({ type: "run", files, session });
   }, [files, stop, write]);
 
   useEffect(() => {
@@ -238,11 +262,14 @@ export default function PyTerminal({ files, autoStart = true }) {
 
   const entry = fileNameOf(files.find((f) => /\.py$/i.test(fileNameOf(f))) || files[0]);
   const live = phase === "loading" || phase === "running";
+  // a tkinter program's windows (or a message box it shows before any window)
+  const tkTree = tk || (dialog && !scene ? { wins: [] } : null);
+  const graphics = !!(scene || (tkTree && (tkTree.wins.length || dialog)));
 
   return (
     <div
-      className={`pyterm${scene ? " pyterm--turtle" : ""}`}
-      onClick={() => !scene && inputRef.current && inputRef.current.focus({ preventScroll: true })}
+      className={`pyterm${graphics ? " pyterm--turtle" : ""}`}
+      onClick={() => !graphics && inputRef.current && inputRef.current.focus({ preventScroll: true })}
     >
       <div className="pyterm-bar">
         <span className="pyterm-dots">
@@ -278,6 +305,9 @@ export default function PyTerminal({ files, autoStart = true }) {
       </div>
       {scene && (
         <TurtleStage scene={scene} images={images} onEvent={sendEvent} dialog={dialog} onAnswer={answerDialog} />
+      )}
+      {!scene && graphics && (
+        <TkStage tree={tkTree} images={images} onEvent={sendEvent} dialog={dialog} onAnswer={answerDialog} />
       )}
       <div className="pyterm-body" ref={bodyRef} onClick={() => inputRef.current && inputRef.current.focus({ preventScroll: true })}>
         {phase === "loading" && (
