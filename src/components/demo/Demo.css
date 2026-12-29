@@ -559,3 +559,48 @@
   background: #ff5a5f;
   color: #fff;
 }
+
+/* ---------- recorded runs (ReplayTerminal) ---------- */
+.pyterm--replay {
+  cursor: default;
+}
+.replay-line {
+  min-height: 1.55em;
+}
+.replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #0d1b27;
+  border-top: 1px solid rgba(0, 171, 240, 0.15);
+  font-size: 12px;
+  color: #7f97ab;
+}
+.replay-badge {
+  color: #f87171;
+  white-space: nowrap;
+}
+.replay-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 171, 240, 0.15);
+  cursor: pointer;
+  position: relative;
+}
+.replay-track::before {
+  /* a taller hit area than the thin bar */
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.replay-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: #00abf0;
+}
+.replay-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

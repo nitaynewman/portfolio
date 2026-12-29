@@ -3,6 +3,7 @@ import { FaGithub } from "react-icons/fa";
 import ProjectCover from "./ProjectCover";
 import { warmVideo, isReady } from "./videoPool";
 import { TryItButton } from "../components/demo/DemoModal";
+import { getDemo } from "../components/demo/demoUtils";
 
 const WARM_AFTER_MS = 140; // hovering this long starts loading the video
 const PREVIEW_AFTER_MS = 650; // and this long shows a silent preview in the card
@@ -113,7 +114,7 @@ export default function ProjectCard({ project, index, onPlay }) {
       </div>
 
       <div className="pylab-card-actions">
-        <TryItButton project={project} label="Try it" />
+        <TryItButton project={project} label={getDemo(project)?.type === "replay" ? "Watch it" : "Try it"} />
         {project.git_url && (
           <a
             className="pylab-icon-link"

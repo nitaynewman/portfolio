@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import PyTerminal from "./PyTerminal";
+import ReplayTerminal from "./ReplayTerminal";
 import { DEMO_LABELS, getDemo, toSnackEmbedUrl } from "./demoUtils";
 import "./Demo.css";
 
@@ -64,7 +65,7 @@ export default function DemoModal({ project, onClose }) {
                 {phone ? "🖥 Desktop" : "📱 Phone"}
               </button>
             )}
-            {demo.type !== "terminal" && (
+            {(demo.type === "embed" || demo.type === "expo") && (
               <a className="demo-chip" href={demo.url} target="_blank" rel="noopener noreferrer">
                 Open in new tab ↗
               </a>
@@ -77,6 +78,8 @@ export default function DemoModal({ project, onClose }) {
         <div className="demo-body">
           {demo.type === "terminal" ? (
             <PyTerminal files={demo.files} />
+          ) : demo.type === "replay" ? (
+            <ReplayTerminal url={demo.url} title={title} />
           ) : (
             <EmbedFrame url={frameUrl} title={title} phone={phone} />
           )}
@@ -102,7 +105,7 @@ export function TryItButton({ project, className = "", label }) {
           setOpen(true);
         }}
       >
-        <span className="try-it-icon">{demo.type === "terminal" ? ">_" : "▶"}</span>
+        <span className="try-it-icon">{demo.type === "terminal" || demo.type === "replay" ? ">_" : "▶"}</span>
         {label || DEMO_LABELS[demo.type]}
       </button>
       {open && <DemoModal project={project} onClose={() => setOpen(false)} />}

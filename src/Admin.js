@@ -194,6 +194,7 @@ const SECURITY_TAGS = {
 const DEMO_OPTIONS = {
   python: [
     { value: "terminal", label: "Terminal: runs the Python code in the visitor's browser" },
+    { value: "replay", label: "Recorded run: plays back a terminal recording (.cast)" },
     { value: "embed", label: "Embed a link: a hosted app, Trinket (turtle / GUI games), Replit…" },
   ],
   react: [{ value: "embed", label: "Live site: the app opens inside the page" }],
@@ -878,24 +879,33 @@ export default function AdminAddProject() {
                     />
                     <small className="admin-hint">
                       GitHub links to the files, one per line, the file to run first. Data files (.txt, .csv, .json) can
-                      be listed too. It runs Python in the browser, so terminal programs work (input/print); programs that
-                      open a window (turtle, tkinter, pygame) or drive a browser (selenium) need the "Embed a link" option.
+                      be listed too. It runs Python in the browser: terminal programs (input/print), turtle and tkinter /
+                      customtkinter windows work. Programs that drive a browser (selenium) or use pygame need the "Embed a
+                      link" option; ones that send email or need private keys suit a recorded run.
                     </small>
                   </>
                 )}
 
-                {(formData.demoType === "embed" || formData.demoType === "expo") && (
+                {(formData.demoType === "embed" || formData.demoType === "expo" || formData.demoType === "replay") && (
                   <>
                     <input
                       type="url"
                       name="demoUrl"
                       value={formData.demoUrl}
                       onChange={handleInputChange}
-                      placeholder={formData.demoType === "expo" ? "https://snack.expo.dev/@you/your-app" : "https://..."}
+                      placeholder={
+                        formData.demoType === "expo"
+                          ? "https://snack.expo.dev/@you/your-app"
+                          : formData.demoType === "replay"
+                          ? "https://…/recording.cast"
+                          : "https://..."
+                      }
                     />
                     <small className="admin-hint">
                       {formData.demoType === "expo"
                         ? "The Snack's link. Visitors get the app running in a phone frame."
+                        : formData.demoType === "replay"
+                        ? "Link to an asciinema .cast recording (e.g. made with `asciinema rec`). It plays in the site's terminal window."
                         : "The page opens inside the site. Some sites refuse to be embedded; visitors can still open them in a new tab."}{" "}
                       {formData.demoType === "embed" && formData.url && formData.demoUrl !== formData.url && (
                         <button
