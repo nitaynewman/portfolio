@@ -1,114 +1,111 @@
-import { useState } from "react";
-import './Js.css';
-import ReactPlayer from 'react-player';
-import { Link } from "react-router-dom/cjs/react-router-dom.min";
-import "../App.css";
-import { TryItButton } from "../components/demo/DemoModal";
+import { useEffect, useRef, useState } from "react";
+import { FaGithub, FaExternalLinkAlt } from "react-icons/fa";
+import "./Js.css";
+import { getDemo } from "../components/demo/demoUtils";
 
-function AccordionItems({ num, title, children, curOpen, onOpen }) {
-    const isOpen = num === curOpen;
-    
-    function handleToggle() {
-        onOpen(isOpen ? null : num);
-    }
-    
-    return (
-        <div className={`item ${isOpen ? "open" : ""}`} onClick={handleToggle}>
-            <p className="num">{num < 9 ? `0${num + 1} ` : num + 1}</p>
-            <p className="title">{title}</p>
-            <p className="icon">{isOpen ? "-" : "+"}</p>
-            {isOpen && <div className="content-box">{children}</div>}
-        </div>
-    );
+const GAME_W = 1440; // the games are laid out for a desktop window
+const GAME_H = 900;
+
+// The game page at desktop size, scaled down to fit the row, so it isn't cropped.
+function ScaledFrame({ src, title }) {
+  const boxRef = useRef(null);
+  const [scale, setScale] = useState(0.5);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const fit = () => setScale(box.clientWidth / GAME_W);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="jsx-scaled" ref={boxRef}>
+      <iframe
+        src={src}
+        title={title}
+        loading="lazy"
+        style={{ width: GAME_W, height: GAME_H, transform: `scale(${scale})` }}
+      />
+    </div>
+  );
 }
 
-export default function Accordion({ data, apiBaseUrl }) {
-    const [curOpen, setCurOpen] = useState(null);
+// What shows inside an open row: the live game when it can be embedded, else its video.
+function Stage({ project }) {
+  const demo = getDemo(project);
+  if (demo && demo.type === "embed") {
+    return <ScaledFrame src={demo.url} title={`${project.title}, playable`} />;
+  }
+  if (project.video) {
+    return <video className="jsx-frame" src={project.video} poster={project.thumbnail || undefined} controls muted playsInline preload="none" />;
+  }
+  return null;
+}
 
-    if (!data || !Array.isArray(data) || data.length === 0) {
-        return (
-            <div style={{ textAlign: 'center', padding: '50px' }}>
-                <p>No JavaScript projects available.</p>
+function Row({ project, index, open, onToggle }) {
+  const id = `jsx-panel-${project.id || index}`;
+  const demo = getDemo(project);
+  const fullPage = (demo && demo.url) || project.url;
+  return (
+    <section className={`jsx-row${open ? " is-open" : ""}`}>
+      <h3 className="jsx-head-wrap">
+        <button type="button" className="jsx-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+          <span className="jsx-num">{String(index + 1).padStart(2, "0")}</span>
+          <span className="jsx-title">{project.title}</span>
+          <span className="jsx-plus" aria-hidden="true">+</span>
+        </button>
+      </h3>
+      {/* grid rows 0fr → 1fr animates to the content's real height */}
+      <div className="jsx-body" id={id} role="region" aria-hidden={!open}>
+        <div className="jsx-body-inner">
+          <div className="jsx-content">
+            {/* mount the game only while open, so closed rows cost nothing */}
+            <div className="jsx-stage">{open && <Stage project={project} />}</div>
+            <div className="jsx-text">
+              <p>{project.paragraph}</p>
+              <div className="jsx-links">
+                {project.git_url && (
+                  <a href={project.git_url} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
+                    <FaGithub aria-hidden="true" /> Code
+                  </a>
+                )}
+                {fullPage && (
+                  <a href={fullPage} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
+                    <FaExternalLinkAlt aria-hidden="true" /> Open full page
+                  </a>
+                )}
+              </div>
             </div>
-        );
-    }
-
-    return (
-        <div className="accordion">
-            {data.map((el, i) => {
-                // Video URL comes directly from Supabase - use as-is
-                const videoUrl = el.video || '';
-
-                return (
-                    <AccordionItems
-                        curOpen={curOpen}
-                        onOpen={setCurOpen}
-                        title={el.title}
-                        num={i}
-                        key={el.id || i}
-                    >
-                        <div className="card">
-                            <div className='card-container'>
-                                <div className="sides slide">
-                                    <p style={{ fontSize: '15px' }}>
-                                        {el.paragraph}
-                                    </p>
-                                    
-                                    {el.git_url && (
-                                        <button>
-                                            <a 
-                                                className='LINK' 
-                                                href={el.git_url} 
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
-                                            >
-                                                GitHub-Code
-                                            </a>
-                                        </button>
-                                    )}
-                                    
-                                    {el.url && (
-                                        <button className='BTNN'>
-                                            <a href={el.url} className="LINK">
-                                                Go To
-                                            </a>
-                                        </button>
-                                    )}
-
-                                    <div style={{ marginTop: '14px' }}>
-                                        <TryItButton project={el} />
-                                    </div>
-                                </div>
-                                
-                                <div className="sides video-container">
-                                    {videoUrl ? (
-                                        <ReactPlayer 
-                                            className='video'
-                                            url={videoUrl}
-                                            controls={false}
-                                            loop={true}
-                                            playing={true}
-                                            muted={true}
-                                            config={el.thumbnail ? { file: { attributes: { poster: el.thumbnail } } } : undefined}
-                                        />
-                                    ) : (
-                                        <div style={{ 
-                                            width: '100%', 
-                                            height: '100%', 
-                                            display: 'flex', 
-                                            alignItems: 'center', 
-                                            justifyContent: 'center',
-                                            background: '#f0f0f0'
-                                        }}>
-                                            <p>No video available</p>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    </AccordionItems>
-                );
-            })}
+          </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Accordion({ data }) {
+  const [openIndex, setOpenIndex] = useState(0);
+
+  if (!data || !Array.isArray(data) || data.length === 0) {
+    return (
+      <div style={{ textAlign: "center", padding: "50px" }}>
+        <p>No JavaScript projects available.</p>
+      </div>
     );
+  }
+
+  return (
+    <div className="jsx-list">
+      {data.map((p, i) => (
+        <Row
+          key={p.id || i}
+          project={p}
+          index={i}
+          open={openIndex === i}
+          onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+        />
+      ))}
+    </div>
+  );
 }

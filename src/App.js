@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Route, Switch } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Switch, useLocation } from 'react-router-dom';
 import SpinnerFullPage from './components/SpinnerFullPage';
 import AdminAddProject from './Admin';
 const Home = lazy(() => import('./Home/Home'));
@@ -10,11 +10,18 @@ const Contact = lazy(() => import('./contact/contact'));
 const Security = lazy(() => import('./Security/Security'));
 const NotFound = lazy(() => import('./not_found'));
 
+// keyed by path, so every page change replays one short fade
+function PageFade({ children }) {
+  const { pathname } = useLocation();
+  return <div className="page-fade" key={pathname}>{children}</div>;
+}
+
 function App() {
   return (
     <Router>
       <div className="App">
         <Suspense fallback={<SpinnerFullPage />}>
+        <PageFade>
         <Switch>
           <Route exact path='/'>
             <Home />
@@ -41,6 +48,7 @@ function App() {
             <NotFound />
           </Route>
         </Switch>
+        </PageFade>
         </Suspense>
       </div>
     </Router>

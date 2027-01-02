@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Section from "../Section.js";
 import Footer from "../footer.js";
-import ReactCard from "./ReactCard.js";
+import { WebProjects, NativeProjects } from "./ReactCard.js";
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -30,6 +30,7 @@ export default function ReactPage() {
   const [reactNativeProjects, setReactNativeProjects] = useState(cached?.React_Native_Apps || []);
   const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState("web");
 
   const RString = [
     "Front End Proficiency",
@@ -96,46 +97,32 @@ export default function ReactPage() {
     <div className="react">
       <Section Strings={RString} Title={RTitle} Paragraph={ReP} />
 
-      {/* React Web Projects Section */}
-      {reactProjects.length > 0 && (
-        <>
-          <div style={{ textAlign: "center", margin: "40px 0 20px 0" }}>
-            <h2
-              style={{
-                fontSize: "2.5rem",
-                color: "#00abf0",
-                borderBottom: "2px solid #00abf0",
-                display: "inline-block",
-                padding: "10px 20px",
-              }}
+      <section className="rx" aria-label="React projects">
+        <div className="rx-tabs" role="tablist">
+          {[
+            { key: "web", label: "Web apps", count: reactProjects.length },
+            { key: "native", label: "Mobile apps", count: reactNativeProjects.length },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`rx-tab-${t.key}`}
+              aria-selected={tab === t.key}
+              aria-controls="rx-panel"
+              className={`rx-tab${tab === t.key ? " is-active" : ""}`}
+              onClick={() => setTab(t.key)}
             >
-              React Web Apps
-            </h2>
-          </div>
-          <ReactCard
-            data={reactProjects}
-            apiBaseUrl={API_BASE_URL}
-            type="web"
-          />
-        </>
-      )}
-
-      {/* React Native Projects Section */}
-      {reactNativeProjects.length > 0 && (
-        <>
-          <div style={{ textAlign: "center", margin: "60px 0 20px 0" }}>
-            <h2 className="rn-section-title">
-              <span className="rn-section-emoji">📱</span>
-              <span className="rn-section-text">React Native Mobile Apps</span>
-            </h2>
-          </div>
-          <ReactCard
-            data={reactNativeProjects}
-            apiBaseUrl={API_BASE_URL}
-            type="native"
-          />
-        </>
-      )}
+              {t.label} <span className="rx-count">{t.count}</span>
+            </button>
+          ))}
+          <span className="rx-tab-mark" aria-hidden="true" style={{ transform: `translateX(${tab === "web" ? 0 : 100}%)` }} />
+        </div>
+        {/* keyed so switching tabs replays the panel's entrance */}
+        <div className="rx-panel" id="rx-panel" role="tabpanel" aria-labelledby={`rx-tab-${tab}`} key={tab}>
+          {tab === "web" ? <WebProjects data={reactProjects} /> : <NativeProjects data={reactNativeProjects} />}
+        </div>
+      </section>
 
       <Footer />
     </div>

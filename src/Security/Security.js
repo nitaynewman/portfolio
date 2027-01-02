@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Section from '../Section.js';
 import Footer from '../footer.js';
 import '../Home/About.css';
@@ -26,83 +26,131 @@ const CATEGORY_ORDER = [
   'Secure Development',
 ];
 
-function SecurityModal({ project, onClose }) {
-  const tags = project.tags
-    ? project.tags.split(',').map((t) => t.trim()).filter(Boolean)
-    : [];
+const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+const firstSentence = (t) => {
+  const m = clean(t).match(/^.*?[.!?](\s|$)/);
+  return m ? m[0].trim() : clean(t);
+};
 
-  const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Escape') onClose();
-  }, [onClose]);
-
-  useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [handleKeyDown]);
-
+// A project card that opens in place to show the whole write-up.
+function SecurityProject({ project, category, open, onToggle }) {
+  const tags = project.tags ? project.tags.split(",").map((t) => t.trim()).filter(Boolean) : [];
+  const id = `sec-more-${project.id}`;
   return (
-    <div className="sec-modal-overlay" onClick={onClose}>
-      <div className="sec-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="sec-modal-close" onClick={onClose}>✕</button>
-
-        {project.image ? (
-          <img src={project.image} alt={project.title} className="sec-modal-image" />
-        ) : (
-          <div className="sec-modal-placeholder">🛡️</div>
-        )}
-
-        <div className="sec-modal-body">
-          <h2 className="sec-modal-title">{project.title}</h2>
-
+    <article className={`sec-item${open ? " is-open" : ""}`}>
+      <button type="button" className="sec-item-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        {project.image && <img src={project.image} alt="" className="sec-item-thumb" loading="lazy" />}
+        <span className="sec-item-text">
+          <span className="sec-item-cat">{category}</span>
+          <span className="sec-item-title">{project.title}</span>
+          <span className="sec-item-summary">{firstSentence(project.paragraph)}</span>
           {tags.length > 0 && (
-            <div className="sec-modal-tags">
-              {tags.map((tag) => (
-                <span key={tag} className="security-card-tag">{tag}</span>
+            <span className="sec-item-tags">
+              {tags.map((t) => (
+                <span key={t} className="sec-tag">{t}</span>
               ))}
-            </div>
+            </span>
           )}
-
-          <p className="sec-modal-description">{project.paragraph}</p>
-
-          {project.link && (
-            <a
-              href={project.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="security-card-link"
-            >
-              View Project ↗
-            </a>
-          )}
+        </span>
+        <span className="sec-item-plus" aria-hidden="true">+</span>
+      </button>
+      <div className="sec-item-body" id={id} role="region" aria-hidden={!open}>
+        <div className="sec-item-body-inner">
+          <div className="sec-item-more">
+            <p>{clean(project.paragraph)}</p>
+            {project.image && open && (
+              <a href={project.image} target="_blank" rel="noopener noreferrer" className="sec-item-figure">
+                <img src={project.image} alt={`${project.title} diagram`} loading="lazy" />
+              </a>
+            )}
+            {project.link && (
+              <a href={project.link} target="_blank" rel="noopener noreferrer" className="sec-item-link" tabIndex={open ? 0 : -1}>
+                View project ↗
+              </a>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
-function SecurityCard({ project, onClick }) {
+// Hours drawn to scale; the bars fill once when they scroll into view.
+const TRAINING = [
+  {
+    title: "Cyber Security Specialist",
+    org: "ITQ IT Experts",
+    date: "Apr – Aug 2026",
+    hours: 650,
+    diploma: "cyber-security",
+    topics: [
+      "Cisco networking infrastructure & device security hardening",
+      "Windows Server & Active Directory configuration",
+      "Linux Essentials & practical administration",
+      "FortiGate NGFW deployment & configuration",
+      "Firewall technologies & enterprise network security",
+    ],
+  },
+  {
+    title: "Secure Development",
+    org: "John Bryce College, Tel Aviv",
+    date: "Apr 2024",
+    hours: 45,
+    diploma: "secure-development",
+    topics: [
+      "OWASP Proactive Controls & secure coding lifecycle",
+      "Input validation, output sanitization, secure error handling",
+      "Cryptography fundamentals: symmetric/asymmetric, hashing, PKI",
+      "Identity & access management: JWT, OAuth 2.0, OIDC",
+    ],
+  },
+];
+const MAX_HOURS = Math.max(...TRAINING.map((t) => t.hours));
+
+function Training() {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !("IntersectionObserver" in window)) return setShown(true);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setShown(true), io.disconnect()), { threshold: 0.3 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="security-card" onClick={onClick}>
-      {project.image ? (
-        <img src={project.image} alt={project.title} className="security-card-image" />
-      ) : (
-        <div className="security-card-placeholder">🛡️</div>
-      )}
-      <div className="security-card-body">
-        <h3 className="security-card-title">{project.title}</h3>
-      </div>
-    </div>
+    <section className="sec-training" ref={ref}>
+      <h2 className="sec-h2">Training</h2>
+      {TRAINING.map((t, i) => (
+        <div className="sec-course" key={t.title}>
+          <div className="sec-course-name">
+            <strong>{t.title}</strong>
+            <span>{t.org} · {t.date}</span>
+          </div>
+          <div className="sec-bar" aria-hidden="true">
+            <span
+              className={`sec-bar-fill${shown ? " is-shown" : ""}`}
+              style={{ width: `${(t.hours / MAX_HOURS) * 100}%`, transitionDelay: `${i * 150}ms` }}
+            />
+          </div>
+          <span className="sec-course-hours">{t.hours} h</span>
+          <a className="sec-course-cert" href={`${API_BASE_URL}/data/diploma/${t.diploma}`} target="_blank" rel="noopener noreferrer">
+            Certificate ↗
+          </a>
+          <ul className="sec-course-topics">
+            {t.topics.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
 export default function Security() {
   const [projects, setProjects] = useState({});
   const [loading, setLoading] = useState(true);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/data/security`)
@@ -127,73 +175,27 @@ export default function Security() {
       <Section Strings={SEC_STRINGS} Title={SEC_TITLE} Paragraph={SEC_PARAGRAPH} />
 
       {!loading && orderedCategories.length > 0 && (
-        <div className="security-projects">
-          {orderedCategories.map((category) => (
-            <div key={category} className="security-category">
-              <h2 className="security-category-title">{category}</h2>
-              <div className="security-cards-grid">
-                {projects[category].map((project) => (
-                  <SecurityCard
-                    key={project.id}
-                    project={project}
-                    onClick={() => setSelectedProject(project)}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {selectedProject && (
-        <SecurityModal
-          project={selectedProject}
-          onClose={() => setSelectedProject(null)}
-        />
-      )}
-
-      <div className="about-container">
-        <section className="about-section education-section">
-          <h2 className="section-title">Training & Certifications</h2>
-          <div className="education-grid">
-            <a
-              href={`${API_BASE_URL}/data/diploma/cyber-security`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="education-card education-card--link"
-            >
-              <div className="education-icon">🔒</div>
-              <h3>Cyber Security Specialist – 650 Hours</h3>
-              <h4>ITQ IT Experts</h4>
-              <span className="education-date">Apr 2026 – Aug 2026 (in progress)</span>
-              <ul className="education-list">
-                <li>Cisco networking infrastructure & device security hardening</li>
-                <li>Windows Server & Active Directory configuration</li>
-                <li>Linux Essentials & practical administration</li>
-                <li>FortiGate NGFW deployment & configuration</li>
-                <li>Firewall technologies & enterprise network security</li>
-              </ul>
-            </a>
-            <a
-              href={`${API_BASE_URL}/data/diploma/secure-development`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="education-card education-card--link"
-            >
-              <div className="education-icon">🛡️</div>
-              <h3>Secure Development – 45 Hours</h3>
-              <h4>John Bryce College, Tel Aviv</h4>
-              <span className="education-date">07/04/2024 – 11/04/2024</span>
-              <ul className="education-list">
-                <li>OWASP Proactive Controls & secure coding lifecycle</li>
-                <li>Input validation, output sanitization, secure error handling</li>
-                <li>Cryptography fundamentals: symmetric/asymmetric, hashing, PKI</li>
-                <li>Identity & access management: JWT, OAuth 2.0, OIDC</li>
-              </ul>
-            </a>
+        <section className="sec-projects" aria-label="Security projects">
+          <h2 className="sec-h2">Projects</h2>
+          <div className="sec-list">
+            {orderedCategories.flatMap((category) =>
+              projects[category].map((project) => (
+                <SecurityProject
+                  key={project.id}
+                  project={project}
+                  category={category}
+                  open={openId === project.id}
+                  onToggle={() => setOpenId(openId === project.id ? null : project.id)}
+                />
+              ))
+            )}
           </div>
         </section>
+      )}
 
+      <Training />
+
+      <div className="about-container">
         <section className="about-section experience-section">
           <h2 className="section-title">Security-Relevant Experience</h2>
           <div className="timeline">

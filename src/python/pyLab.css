@@ -9,7 +9,7 @@
   --muted: #8ea4b5;
   --panel: #0c2133;
   --line: rgba(0, 171, 240, 0.18);
-  --mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  --mono: var(--font-mono);
   max-width: 1280px;
   margin: 0 auto;
   padding: 40px 5% 120px;
@@ -412,7 +412,7 @@
   --violet: #7b5cf0;
   --muted: #8ea4b5;
   --line: rgba(0, 171, 240, 0.18);
-  --mono: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+  --mono: var(--font-mono);
 }
 .pylab-theater.is-closing {
   animation: pylab-fade-out 0.22s ease forwards;

@@ -63,6 +63,77 @@
 .navbar a.active {
   color: #00abf0;
 }
+.navbar {
+  position: relative;
+}
+.navbar a:focus-visible {
+  outline: 2px solid #00abf0;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.logo-dot {
+  color: #00abf0;
+}
+.logo {
+  white-space: nowrap;
+}
+@media screen and (max-width: 1100px) and (min-width: 769px) {
+  .Header { padding: 20px 5%; }
+  .navbar a { font-size: 16px; margin-left: 24px; }
+}
+/* one marker that slides to the active page */
+.nav-mark {
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  height: 2px;
+  border-radius: 2px;
+  background: #00abf0;
+  transition: transform 0.35s var(--ease-out), width 0.35s var(--ease-out);
+  pointer-events: none;
+}
+/* each page fades in; opacity only, so the fixed header doesn't move */
+.page-fade {
+  animation: page-fade 0.24s ease-out both;
+}
+@keyframes page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-mark { transition: none; }
+  .page-fade { animation: none; }
+}
+/* phones: the links move to a bottom bar */
+@media screen and (max-width: 768px) {
+  .Header {
+    padding: 16px 5%;
+  }
+  .navbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-around;
+    padding: 0 4px env(safe-area-inset-bottom);
+    background: #0b2236;
+    border-top: 1px solid #17405f;
+    z-index: 100;
+  }
+  .navbar a {
+    margin: 0;
+    padding: 16px 2px 14px;
+    font-size: 12px;
+  }
+  .nav-mark {
+    top: 0;
+    bottom: auto;
+  }
+  .App {
+    padding-bottom: 56px;
+  }
+}
 
 .home {
   height: 100vh;
@@ -84,49 +155,69 @@
 
 .home-content h1 {
   position: relative;
-  font-size: 49px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.1;
 }
 
-.home-content h1::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  background: #081b29;
-  animation: showRight 1s ease forwards;
-  animation-delay: 1s;
+/* hero: each word rises once from behind a mask */
+.rise-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-right: 0.25em;
 }
+.rise-word {
+  display: inline-block;
+  animation: rise-word 0.7s var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+.rise-block {
+  animation: rise-block 0.6s var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise-word {
+  from { transform: translateY(110%); }
+  to { transform: none; }
+}
+@keyframes rise-block {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* the role line flips to the next one instead of typing */
+.home-role {
+  display: block;
+  height: 1.35em;
+  overflow: hidden;
+  color: #00abf0;
+}
+.home-role-text {
+  display: inline-block;
+  animation: role-in 0.5s var(--ease-out) both;
+}
+@keyframes role-in {
+  from { opacity: 0; transform: translateY(70%); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-word,
+  .rise-block,
+  .home-role-text {
+    animation: none;
+  }
+}
+
 .home-content h3 {
 font-size: 32px;
 font-weight: 700;
 }
-.home-content span {
-  font-size: 32px;
-  font-weight: 700;
-  color: #00baf0;
-  position: relative;
-}
-
-.home-content span:nth-of-type(2) {
-margin-bottom: 30px;
-}
 
 
-.home-content span::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  background: #081b29;
-  animation: showRight 1s ease forwards;
-  animation-delay: 1.3s;
-}
+
+
 
 
 .home-content p {
@@ -136,17 +227,6 @@ margin-bottom: 30px;
   max-width: 85%;
 }
 
-.home-content p::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  background: #081b29;
-  animation: showRight 1s ease forwards;
-  animation-delay: 1.6s;
-}
 
 .home-content .btn-box {
   position: relative;
@@ -158,18 +238,6 @@ margin-bottom: 30px;
   /* background: ; */
 }
 
-.home-content .btn-box::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  /* background: #081b29; */
-  animation: showRight 1s ease forwards;
-  animation-delay: 1.9s;
-  z-index: 2;
-}
 
 .btn-box .LInk{
   position: relative;
@@ -233,18 +301,6 @@ color: #00abf0;
   justify-content: space-between;
 }
 
-.home-sci::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  background: #081b29;
-  animation: showRight 1s ease forwards;
-  animation-delay: 2.5s;
-  z-index: 2;
-}
 
 .home-sci a {
   position: relative;
@@ -285,36 +341,8 @@ color: #00abf0;
   width: 100%;
 }
 
-.home-imgHover {
-  position: absolute;
-  top: 0;
-  right: 30px;
-  width: 39%;
-  height: 100%;
-  background: transparent;
-  transition: 3s;
-  animation: manipActiveHover .1s forwards;
-  animation-delay: 4s;
-  pointer-events: none;
-}
 
-.home-imgHover:hover {
-  background: #081b29;
-  opacity: .8;
-}
 
-.home-imgHover::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 120%;
-  height: 100%;
-  background: #081b29;
-  animation: showRight 1s ease forwards;
-  animation-delay: 3s;
-  z-index: 100;
-}
 
 /* key frames animation */
 @keyframes showRight {
@@ -323,11 +351,6 @@ color: #00abf0;
   }
 }
 
-@keyframes manipActiveHover {
-  100% {
-      pointer-events: auto;
-  }
-}
 
 
 
@@ -571,6 +594,9 @@ color: #00abf0;
   .home {
     padding: 0 5%;
     background-position: right center;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
   }
 
   .home-content h1 {
@@ -581,9 +607,6 @@ color: #00abf0;
     font-size: 22px;
   }
 
-  .home-content span {
-    font-size: 22px;
-  }
 
   .home-content p {
     font-size: 15px;
@@ -595,9 +618,6 @@ color: #00abf0;
     max-width: 345px;
   }
 
-  .home-imgHover {
-    display: none;
-  }
 
   .home-sci {
     position: relative;
@@ -617,8 +637,7 @@ color: #00abf0;
     font-size: 26px;
   }
 
-  .home-content h3,
-  .home-content span {
+  .home-content h3 {
     font-size: 18px;
   }
 
